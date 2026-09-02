@@ -1,0 +1,14 @@
+# Python virtual environment
+venv/
+
+# Python cache files
+__pycache__/
+*.pyc
+
+# Collected sensor data
+*.csv
+
+# Camera/video test files
+*.h264
+*.mp4
+*.avi
