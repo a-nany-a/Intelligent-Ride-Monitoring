@@ -7,6 +7,7 @@ __pycache__/
 
 # Collected sensor data
 *.csv
+runs/
 
 # Camera/video test files
 *.h264

@@ -42,3 +42,14 @@ The purpose of this section is to make the project traceable and reproducible. A
 ## 5. Final Check
 
 Ensure that all external resources are properly cited and that any AI assistance is clearly explained in a professional and transparent manner.
+
+---
+
+## Uploaded references
+
+| File | Source | Relevance |
+| --- | --- | --- |
+| `paper.pdf` | Patorkar, Gangisetty and Jawahar, *MOTOR: A Multimodal Dataset for Two-Wheeler Rider Behavior Understanding*, arXiv:2605.2550 (2026). https://varuniith.github.io/MOTOR-Dataset/ | Motivates retaining synchronized video and raw GPS, accelerometer, and gyroscope telemetry rather than only a resampled fused record. |
+| `paper2.pdf` | Jain, Palla and Gangadharan, *Efficient Time Series Transformer Architecture for Generalised Two-Wheeler Driving Event Recognition* (uploaded manuscript). | Motivates the 3-axis accelerometer/gyroscope collection, GPS-derived speed, and varied real-world riding data needed for later event recognition. |
+
+The collection software therefore retains raw IMU readings, each GPS RMC sentence, camera frame PTS, a shared monotonic clock, and a visual/IMU synchronization cue. Codex assisted with implementing this collection workflow; its constraints and run procedure are documented in `Code/DataCollector/setup.md`.
