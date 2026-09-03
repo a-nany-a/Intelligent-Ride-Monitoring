@@ -2,7 +2,8 @@
 """Collect camera, GPS, and MPU-6500 data on one monotonic timebase.
 
 Each run contains a camera stream and PTS file, raw GPS fixes, IMU samples,
-and a manifest that maps them to a single ``time.monotonic_ns`` clock.
+and a manifest that maps them to a single ``time.monotonic_ns`` clock. Camera
+PTS from rpicam-vid's ``timecode format v2`` are milliseconds from first frame.
 """
 
 import argparse
@@ -59,7 +60,7 @@ class Imu:
 
 
 class Gps:
-    """Read RMC messages without blocking the high-rate IMU loop."""
+    """Read complete RMC messages without blocking the high-rate IMU loop."""
     def __init__(self, writer):
         try:
             import pynmea2
@@ -69,30 +70,82 @@ class Gps:
         self.pynmea2 = pynmea2
         self.port = serial.Serial(GPS_PORT, baudrate=GPS_BAUDRATE, timeout=0)
         self.writer = writer
+        self._buffer = bytearray()
         self.latest = dict(latitude="", longitude="", speed_knots="", course_deg="", status="NO_FIX", mono_ns=None)
 
     def drain(self, origin_ns=None):
-        while self.port.in_waiting:
+        """Read buffered bytes and parse only complete, checksummed RMC lines.
+
+        A GPS at 9600 baud sends a sentence over tens of milliseconds. With a
+        non-blocking serial port, ``readline`` can return an incomplete prefix
+        such as ``$GPRMC,10``. Accumulating bytes until ``\n`` prevents that
+        prefix from being mistaken for a position fix.
+        """
+        available = self.port.in_waiting
+        if available:
+            self._buffer.extend(self.port.read(available))
+
+        while b"\n" in self._buffer:
+            raw_line, _, remaining = self._buffer.partition(b"\n")
+            self._buffer = bytearray(remaining)
             arrival_ns = time.monotonic_ns()
-            line = self.port.readline().decode("ascii", errors="replace").strip()
+            line = raw_line.decode("ascii", errors="replace").strip()
             if not line.startswith(("$GPRMC", "$GNRMC")):
+                continue
+            if not self._has_nmea_checksum(line):
+                self._write_row(origin_ns, arrival_ns, "", "", "", "", "", "", "MALFORMED", line)
                 continue
             try:
                 msg = self.pynmea2.parse(line)
             except self.pynmea2.ParseError:
+                self._write_row(origin_ns, arrival_ns, "", "", "", "", "", "", "MALFORMED", line)
                 continue
-            status = "VALID" if msg.status == "A" else "NO_FIX"
-            self.latest = dict(latitude=msg.latitude if status == "VALID" else "",
-                               longitude=msg.longitude if status == "VALID" else "",
+
+            latitude, longitude = msg.latitude, msg.longitude
+            has_valid_position = self._valid_position(latitude, longitude)
+            status = "VALID" if msg.status == "A" and has_valid_position else "NO_FIX"
+            self.latest = dict(latitude=latitude if status == "VALID" else "",
+                               longitude=longitude if status == "VALID" else "",
                                speed_knots=msg.spd_over_grnd if status == "VALID" else "",
                                course_deg=msg.true_course if status == "VALID" else "",
-                               status=status, mono_ns=arrival_ns)
-            if origin_ns is not None:
-                self.writer.writerow([arrival_ns, arrival_ns - origin_ns, utc_now(),
-                                      msg.timestamp or "", msg.datestamp or "",
-                                      self.latest["latitude"], self.latest["longitude"],
-                                      self.latest["speed_knots"], self.latest["course_deg"],
-                                      status, line])
+                               status=status, mono_ns=arrival_ns if status == "VALID" else None)
+            self._write_row(origin_ns, arrival_ns, msg.timestamp or "", msg.datestamp or "",
+                            self.latest["latitude"], self.latest["longitude"],
+                            self.latest["speed_knots"], self.latest["course_deg"], status, line)
+
+        # Protect against an unplugged/noisy serial device that never emits a newline.
+        if len(self._buffer) > 4096:
+            self._buffer.clear()
+
+    @staticmethod
+    def _has_nmea_checksum(line):
+        """Require the ``*HH`` checksum suffix mandated by NMEA 0183."""
+        if "*" not in line:
+            return False
+        payload, checksum = line.rsplit("*", 1)
+        if len(checksum) != 2:
+            return False
+        try:
+            expected = int(checksum, 16)
+        except ValueError:
+            return False
+        actual = 0
+        for character in payload[1:]:
+            actual ^= ord(character)
+        return actual == expected
+
+    @staticmethod
+    def _valid_position(latitude, longitude):
+        try:
+            return -90 <= float(latitude) <= 90 and -180 <= float(longitude) <= 180
+        except (TypeError, ValueError):
+            return False
+
+    def _write_row(self, origin_ns, arrival_ns, nmea_time, nmea_date, latitude, longitude,
+                   speed, course, status, line):
+        if origin_ns is not None:
+            self.writer.writerow([arrival_ns, arrival_ns - origin_ns, utc_now(), nmea_time,
+                                  nmea_date, latitude, longitude, speed, course, status, line])
 
     def snapshot(self, sample_ns):
         fix_ns = self.latest["mono_ns"]
@@ -115,8 +168,8 @@ def parse_args():
     parser.add_argument("--output-dir", type=Path, default=Path("runs"))
     parser.add_argument("--gps-lock-timeout", type=float, default=60,
                         help="seconds to wait for a valid GPS fix before recording (0 disables the check)")
-    parser.add_argument("--sync-cue-delay", type=float, default=5,
-                        help="seconds after capture start to make the visual/IMU sync marker (default: 5)")
+    parser.add_argument("--sync-cue-delay", type=float, default=10,
+                        help="seconds after capture start to make the visual/IMU sync marker (default: 10)")
     parser.add_argument("--preflight", action="store_true",
                         help="check camera, IMU, and GPS only; do not record a run")
     args = parser.parse_args()
@@ -199,7 +252,7 @@ def main():
             (run_dir / "manifest.json").write_text(json.dumps({
                 "timebase": "monotonic_ns", "origin_mono_ns": origin_ns, "origin_utc": origin_utc,
                 "camera_command_launch_mono_ns": camera_launch_ns,
-                "camera_pts_units": "microseconds relative to first encoded frame",
+                "camera_pts_units": "milliseconds relative to first encoded frame (rpicam timecode format v2)",
                 "camera_command": camera_command, "duration_seconds": args.duration,
                 "imu_rate_hz": args.imu_rate, "camera_fps": args.camera_fps,
                 "sync_cue_mono_ns": origin_ns + round(args.sync_cue_delay * 1_000_000_000),
@@ -229,11 +282,17 @@ def main():
         print("Stopping collection...")
     finally:
         if camera is not None and camera.poll() is None:
-            camera.terminate()
+            # rpicam-vid was given the same duration as the IMU loop. Give it a
+            # short chance to flush camera.h264 and camera.pts naturally before
+            # falling back to termination (for example after Ctrl+C).
             try:
                 camera.wait(timeout=5)
             except subprocess.TimeoutExpired:
-                camera.kill()
+                camera.terminate()
+                try:
+                    camera.wait(timeout=5)
+                except subprocess.TimeoutExpired:
+                    camera.kill()
         if camera_stderr is not None: camera_stderr.close()
         if imu is not None: imu.close()
         if gps is not None: gps.close()
