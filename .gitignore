@@ -5,10 +5,6 @@ venv/
 __pycache__/
 *.pyc
 
-# Collected sensor data
-*.csv
-runs/
-
 # Camera/video test files
 *.h264
 *.mp4
