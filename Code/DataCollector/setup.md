@@ -1,6 +1,6 @@
-# Two-Wheeler Multi-Sensor Setup, Data Collection & Live Inference
+# Two-Wheeler Multi-Sensor Setup & Synchronized Data Collection
 
-This guide explains how to set up the hardware, configure the Raspberry Pi serial interface (to resolve GPS "no fix" / serial contention), verify all sensors, record synchronized multi-modal datasets, and run live driving event recognition & decision judgement.
+This guide explains how to set up the hardware, configure the Raspberry Pi serial interface (to resolve GPS "no fix" / serial contention), verify all sensors, and record synchronized multi-modal datasets.
 
 ---
 
@@ -109,31 +109,3 @@ python3 Code/DataCollector/sensor_logger.py --duration 60 --gps-lock-timeout 0
 4. `gps.csv`: Raw NMEA sentence arrival log with monotonic nanosecond timestamps.
 5. `manifest.json`: Clock synchronization parameters and run metadata.
 
----
-
-## 5. Live Event Recognition & Decision Judgement
-
-`live_inference_engine.py` runs real-time multi-modal event detection and rider decision judgement.
-
-### Live Mode (on Raspberry Pi with Hardware)
-```bash
-python3 Code/DataCollector/live_inference_engine.py --imu-rate 100
-```
-- Computes sliding window features (acceleration extrema, jerk, roll/lean rate, yaw rate, GPS speed dynamics).
-- Detects events live:
-  - `HARSH_BRAKING`
-  - `RAPID_ACCELERATION`
-  - `AGGRESSIVE_LEFT_TURN` / `AGGRESSIVE_RIGHT_TURN`
-  - `SHARP_LANE_CHANGE`
-  - `BUMP_OR_POTHOLE`
-  - `OVERSPEEDING`
-  - `NORMAL_CRUISING` / `IDLE_STOPPED`
-- Assigns Decision Judgement: `SAFE` (Green), `CAUTION` (Yellow), `HAZARDOUS` (Red).
-- Streams detected events to console and logs them to `runs/live_inference_<timestamp>/live_events.csv`.
-
-### Offline Replay & Validation Mode
-Test and validate the decision engine against previously recorded datasets:
-```bash
-python3 Code/DataCollector/live_inference_engine.py --replay-csv Code/DataCollector/sensor_data_20260903_150331.csv
-python3 Code/DataCollector/live_inference_engine.py --replay-csv runs/run_20260903T162902/imu.csv
-```
