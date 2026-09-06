@@ -1,0 +1,31 @@
+{
+  "timebase": "monotonic_ns",
+  "origin_mono_ns": 272137839875,
+  "origin_utc": "2026-09-03T11:26:09.169756+00:00",
+  "camera_command_launch_mono_ns": 272136164983,
+  "camera_pts_units": "milliseconds relative to first encoded frame (rpicam timecode format v2)",
+  "camera_command": [
+    "/usr/bin/rpicam-vid",
+    "--nopreview",
+    "--codec",
+    "h264",
+    "--inline",
+    "--width",
+    "1920",
+    "--height",
+    "1080",
+    "--framerate",
+    "30",
+    "--timeout",
+    "30000",
+    "--save-pts",
+    "runs/run_20260903T165607/camera.pts",
+    "--output",
+    "runs/run_20260903T165607/camera.h264"
+  ],
+  "duration_seconds": 30.0,
+  "imu_rate_hz": 104,
+  "camera_fps": 30,
+  "sync_cue_mono_ns": 292137839875,
+  "note": "GPS is asynchronous. imu.csv has the latest fix and its age; gps.csv records each fix arrival time. Make a sharp visual and IMU-visible marker at sync_cue_mono_ns to measure camera offset."
+}

@@ -1,0 +1,10 @@
+[0:04:32.211053951] [4729]  INFO Camera camera_manager.cpp:340 libcamera v0.7.2+rpt20260817
+[0:04:32.268830139] [4736]  WARN CameraSensorProperties camera_sensor_properties.cpp:612 No static properties available for 'imx708_wide'
+[0:04:32.268956970] [4736]  WARN CameraSensorProperties camera_sensor_properties.cpp:614 Please consider updating the camera sensor properties database
+[0:04:32.269159104] [4736]  INFO RPI pipeline_base.cpp:1133 Using configuration file '/usr/share/libcamera/pipeline/rpi/vc4/rpi_apps.yaml'
+[0:04:32.346793805] [4736]  INFO IPAProxy ipa_proxy.cpp:184 Using tuning file /usr/share/libcamera/ipa/rpi/vc4/imx708_wide.json
+[0:04:32.360438285] [4736]  WARN CameraSensor camera_sensor_legacy.cpp:502 'imx708_wide': No sensor delays found in static properties. Assuming unverified defaults.
+[0:04:32.363357360] [4736]  INFO Camera camera_manager.cpp:223 Adding camera '/base/soc/i2c0mux/i2c@1/imx708@1a' for pipeline handler rpi/vc4
+[0:04:32.363414555] [4736]  INFO RPI vc4.cpp:445 Registered camera /base/soc/i2c0mux/i2c@1/imx708@1a to Unicam device /dev/media3 and ISP device /dev/media1
+[0:04:32.470676590] [4729]  INFO Camera camera.cpp:1021 Pipeline handler in use by another process
+ERROR: *** failed to acquire camera /base/soc/i2c0mux/i2c@1/imx708@1a ***
