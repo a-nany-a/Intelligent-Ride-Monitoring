@@ -135,8 +135,8 @@ def parse_args():
     parser.add_argument("--output-dir", type=Path, default=Path("runs"), help="Base output directory")
     parser.add_argument("--gps-port", type=str, default="/dev/serial0", help="GPS serial port (default: /dev/serial0)")
     parser.add_argument("--gps-baud", type=int, default=9600, help="GPS baud rate (default: 9600)")
-    parser.add_argument("--gps-lock-timeout", type=float, default=60.0,
-                        help="Seconds to wait for GPS fix before recording (0 disables the check)")
+    parser.add_argument("--gps-lock-timeout", type=float, default=120.0,
+                        help="Seconds to wait for GPS fix before recording (default: 120, 0 disables the check)")
     parser.add_argument("--sync-cue-delay", type=float, default=10.0,
                         help="Seconds after start to prompt for camera/IMU sync tap (default: 10)")
     parser.add_argument("--no-camera", action="store_true", help="Record IMU and GPS without camera")
