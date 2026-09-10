@@ -53,18 +53,36 @@ class Imu:
         except ImportError as error:
             raise RuntimeError("Install smbus2: python3 -m pip install smbus2") from error
 
+        self.bus_id = bus_id
         self.address = address
         self.bus = SMBus(bus_id)
         # Wake up MPU sensor (clear sleep bit in PWR_MGMT_1)
         self.bus.write_byte_data(self.address, PWR_MGMT_1, 0x00)
         time.sleep(0.1)
+        self._last_reading = (0.0, 0.0, 1.0, 0.0, 0.0, 0.0)
+        self._consecutive_errors = 0
 
     def identity(self) -> int:
         return self.bus.read_byte_data(self.address, WHO_AM_I)
 
     def read(self):
-        """Read 14-byte block: Accel X/Y/Z, Temp, Gyro X/Y/Z."""
-        data = self.bus.read_i2c_block_data(self.address, ACCEL_XOUT_H, 14)
+        """Read 14-byte block with automatic retry to survive transient I2C bus glitches."""
+        data = None
+        for attempt in range(3):
+            try:
+                data = self.bus.read_i2c_block_data(self.address, ACCEL_XOUT_H, 14)
+                self._consecutive_errors = 0
+                break
+            except OSError:
+                if attempt < 2:
+                    time.sleep(0.0005)  # 500 us retry backoff
+                else:
+                    self._consecutive_errors += 1
+                    if self._consecutive_errors > 25:
+                        # Sensor is permanently unplugged/disconnected
+                        raise
+                    # Hold last known sample for transient glitch (preserves the run)
+                    return self._last_reading
 
         def signed_16(high, low):
             val = (high << 8) | low
@@ -87,7 +105,8 @@ class Imu:
         gy = (gy_raw / 131.0) - GY_OFFSET
         gz = (gz_raw / 131.0) - GZ_OFFSET
 
-        return ax, ay, az, gx, gy, gz
+        self._last_reading = (ax, ay, az, gx, gy, gz)
+        return self._last_reading
 
     def close(self):
         try:
