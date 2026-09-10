@@ -1,0 +1,31 @@
+{
+  "timebase": "monotonic_ns",
+  "origin_mono_ns": 793033105933,
+  "origin_utc": "2026-09-10T10:15:55.279977+00:00",
+  "camera_command_launch_mono_ns": 793031185576,
+  "camera_pts_units": "milliseconds relative to first encoded frame (rpicam timecode format v2)",
+  "camera_command": [
+    "/usr/bin/rpicam-vid",
+    "--nopreview",
+    "--codec",
+    "h264",
+    "--inline",
+    "--width",
+    "1920",
+    "--height",
+    "1080",
+    "--framerate",
+    "30.0",
+    "--timeout",
+    "200000",
+    "--save-pts",
+    "runs/run_20260910T154254/camera.pts",
+    "--output",
+    "runs/run_20260910T154254/camera.h264"
+  ],
+  "duration_seconds": 200.0,
+  "imu_rate_hz": 104.0,
+  "camera_fps": 30.0,
+  "sync_cue_mono_ns": 803033105933,
+  "note": "IMU samples are periodic on monotonic clock; GPS is logged with arrival times and snapshotted per IMU row."
+}
