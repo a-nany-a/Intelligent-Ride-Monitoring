@@ -12,15 +12,19 @@ This guide explains how to set up the hardware, configure the Raspberry Pi seria
 | | GND | Pin 9 (GND) | Ground | |
 | | SCL | Pin 5 | GPIO 3 (I2C1 SCL) | Pull-up onboard |
 | | SDA | Pin 3 | GPIO 2 (I2C1 SDA) | Address `0x68` |
-| **GPS / GNSS Module** | VCC | **Pin 2 or 4 (5.0V)** | 5V Power | **Crucial:** NEO-6M has onboard 3.3V LDO. Connecting 5V ensures full active antenna power. |
-| (e.g. NEO-6M / M8N) | GND | Pin 6 (GND) | Ground | |
-| | TXD | Pin 10 | GPIO 15 (UART RXD0) | GPS sends data to Pi |
-| | RXD | Pin 8 | GPIO 14 (UART TXD0) | Optional / Config |
+| **GPS / GNSS Module** | VCC | **Pin 2 or 4 (5.0V)** | 5V Power | **Crucial:** NEO-6M-0-001 breakout boards have an onboard 3.3V LDO. Connecting 5V ensures stable 3.3V to the u-blox chip and full bias power to the active antenna LNA. |
+| **(u-blox NEO-6M-0-001)** | GND | Pin 6 (GND) | Ground | Common Ground |
+| | TXD | Pin 10 | GPIO 15 (UART RXD0) | GPS transmits NMEA & UBX telemetry to Pi |
+| | RXD | Pin 8 | GPIO 14 (UART TXD0) | **Crucial:** Pi transmits UBX commands (Automotive Model & Rate config) to GPS |
 | | PPS | (Optional) | GPIO / LED | Blinks at 1 Hz when 3D fix is acquired |
 | **Camera Module 3** | CSI Ribbon | CSI Port | Camera Interface | Ensure ribbon cable is seated firmly |
 
 > [!IMPORTANT]
-> **GPS Antenna Placement:** The ceramic patch antenna must be facing **straight UP toward the open sky** (metallic ground plane on bottom, ceramic square on top) without metallic or carbon-fiber obstructions.
+> **NEO-6M Antenna Placement & Scooter Hardening:**
+> - The ceramic patch antenna must be facing **straight UP toward the open sky** (metallic ground plane on bottom, ceramic square on top).
+> - Keep the GPS antenna at least **15–20 cm away** from the Raspberry Pi CPU/USB 3.0 ports and camera ribbon cable to prevent RF desensitization.
+> - Ensure the tiny gold U.FL coaxial antenna connector is firmly clicked into the module and immobilized with tape so scooter vibrations cannot wiggle it loose.
+
 
 ---
 

@@ -17,6 +17,14 @@ import shutil
 import subprocess
 import sys
 import time
+from pathlib import Path
+
+# Add DataCollector path to import configure_ublox
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "DataCollector"))
+try:
+    from gps_driver import configure_ublox
+except ImportError:
+    configure_ublox = None
 
 try:
     import serial
@@ -185,20 +193,27 @@ class GpsTelemetry:
                 self.status = "VALID"
                 self.latitude = lat
                 self.longitude = lon
+                if spd_raw:
+                    try:
+                        spd_kt = float(spd_raw)
+                        self.speed_knots = spd_kt
+                        self.speed_kmh = spd_kt * 1.852
+                    except ValueError:
+                        pass
+                else:
+                    self.speed_knots = 0.0
+                    self.speed_kmh = 0.0
+
+                if crs_raw:
+                    try: self.course_deg = float(crs_raw)
+                    except ValueError: pass
+                else:
+                    self.course_deg = 0.0
             else:
                 self.status = "NO FIX"
-
-            if spd_raw:
-                try:
-                    spd_kt = float(spd_raw)
-                    self.speed_knots = spd_kt
-                    self.speed_kmh = spd_kt * 1.852
-                except ValueError:
-                    pass
-
-            if crs_raw:
-                try: self.course_deg = float(crs_raw)
-                except ValueError: pass
+                self.speed_knots = 0.0
+                self.speed_kmh = 0.0
+                self.course_deg = 0.0
 
             if utc_time: self.utc_time = utc_time
             if date_raw: self.utc_date = date_raw
@@ -212,6 +227,7 @@ class GpsTelemetry:
             if qual == 0:
                 self.status = "NO FIX"
                 self.fix_type_desc = "Invalid / No Fix"
+                self.altitude_m = None
             elif qual == 1:
                 self.status = "VALID"
                 self.fix_type_desc = "3D/2D GPS SPS Fix"
@@ -389,7 +405,15 @@ def main():
     telem = GpsTelemetry()
     last_render = 0.0
 
-    print(f"[*] Connected to {port} at {baud} baud. Reading NMEA sentences...")
+    print(f"[*] Connected to {port} at {baud} baud.")
+    if configure_ublox:
+        print("[*] Sending UBX-CFG-NAV5 to configure NEO-6M for Automotive Dynamic Model...")
+        if configure_ublox(ser, dynamic_model="automotive", rate_hz=1):
+            print("    [+] Successfully applied Automotive Dynamic Model to u-blox GPS!")
+        else:
+            print("    [!] Note: UBX config skipped or not acknowledged (operating in default mode).")
+
+    print("[*] Reading NMEA sentences...")
 
     try:
         while True:

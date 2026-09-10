@@ -55,3 +55,5 @@ echo
 echo "================================"
 echo " Camera test completed!"
 echo "================================"
+
+#Angle of view -> CHECK

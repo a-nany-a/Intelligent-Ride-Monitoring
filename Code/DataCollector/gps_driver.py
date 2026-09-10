@@ -7,6 +7,7 @@ Galileo, BeiDou). Exposes atomic snapshots of latest telemetry for high-rate
 IMU loops, logging, and live inference without serial blocking or frame drops.
 """
 
+import struct
 import threading
 import time
 from typing import Any, Callable, Dict, Optional, Tuple
@@ -20,6 +21,61 @@ try:
     import pynmea2
 except ImportError:
     pynmea2 = None
+
+
+def build_ubx_packet(msg_class: int, msg_id: int, payload: bytes = b"") -> bytes:
+    """Build a binary u-blox UBX frame with 8-bit Fletcher checksum (CK_A, CK_B)."""
+    length = len(payload)
+    header = bytes([0xB5, 0x62, msg_class, msg_id, length & 0xFF, (length >> 8) & 0xFF])
+    ck_a, ck_b = 0, 0
+    for b in header[2:] + payload:
+        ck_a = (ck_a + b) & 0xFF
+        ck_b = (ck_b + ck_a) & 0xFF
+    return header + payload + bytes([ck_a, ck_b])
+
+
+def configure_ublox(ser: Any, dynamic_model: str = "automotive", rate_hz: int = 1) -> bool:
+    """Configure u-blox NEO-6M / M8N receiver using binary UBX protocol.
+
+    Parameters:
+    - dynamic_model: 'portable' (0), 'stationary' (2), 'pedestrian' (3), 'automotive' (4), 'airborne_1g' (6).
+      'automotive' tunes the internal Kalman filter for vehicle accelerations (up to 1.4g),
+      turns, and road vibrations without dropping fix.
+    - rate_hz: Navigation measurement rate in Hz (1 default for 9600 baud).
+    """
+    if ser is None or not hasattr(ser, "write"):
+        return False
+
+    dyn_models = {
+        "portable": 0,
+        "stationary": 2,
+        "pedestrian": 3,
+        "automotive": 4,
+        "sea": 5,
+        "airborne_1g": 6,
+    }
+    model_id = dyn_models.get(dynamic_model.lower(), 4)
+
+    try:
+        # 1. UBX-CFG-NAV5 (Dynamic Platform Model)
+        # Mask bit 0 (0x0001) applies dynModel. Payload length is 36 bytes.
+        nav5_payload = bytearray(36)
+        nav5_payload[0] = 0x01   # mask bit 0: apply dynModel
+        nav5_payload[2] = model_id  # 4 = Automotive
+        nav5_payload[3] = 0x03   # fixMode: 3 = Auto 2D/3D
+        ser.write(build_ubx_packet(0x06, 0x24, bytes(nav5_payload)))
+        ser.flush()
+        time.sleep(0.05)
+
+        # 2. UBX-CFG-RATE (Measurement Rate)
+        rate_ms = max(100, min(1000, int(1000 / rate_hz))) if rate_hz > 0 else 1000
+        rate_payload = struct.pack("<HHH", rate_ms, 1, 1)
+        ser.write(build_ubx_packet(0x06, 0x08, rate_payload))
+        ser.flush()
+        time.sleep(0.05)
+        return True
+    except Exception:
+        return False
 
 
 def parse_nmea_coordinates(val_str: str, dir_str: str, is_longitude: bool = False) -> Optional[float]:
@@ -96,14 +152,19 @@ class GpsDriver:
             "sentences_count": 0,
         }
 
-    def start(self):
-        """Open serial port and launch background listener thread."""
+    def start(self, configure_hardware: bool = True):
+        """Open serial port, apply u-blox hardware optimizations, and launch background listener thread."""
         if self._running:
             return
         if serial is None:
             raise RuntimeError("Install pyserial: python3 -m pip install pyserial")
 
         self._ser = serial.Serial(self.port_name, baudrate=self.baudrate, timeout=self.timeout)
+
+        # Apply u-blox NEO-6M optimizations (Automotive dynamic platform model + 1Hz rate)
+        if configure_hardware:
+            configure_ublox(self._ser, dynamic_model="automotive", rate_hz=1)
+
         self._running = True
         self._thread = threading.Thread(target=self._worker, name="GpsDriverThread", daemon=True)
         self._thread.start()
@@ -192,22 +253,30 @@ class GpsDriver:
                     self._state["latitude"] = lat
                     self._state["longitude"] = lon
                     self._state["mono_ns"] = arrival_ns
+
+                    if spd_raw:
+                        try:
+                            spd_kt = float(spd_raw)
+                            self._state["speed_knots"] = spd_kt
+                            self._state["speed_kmh"] = spd_kt * 1.852
+                        except ValueError:
+                            pass
+                    else:
+                        self._state["speed_knots"] = 0.0
+                        self._state["speed_kmh"] = 0.0
+
+                    if course_raw:
+                        try:
+                            self._state["course_deg"] = float(course_raw)
+                        except ValueError:
+                            pass
+                    else:
+                        self._state["course_deg"] = 0.0
                 else:
                     self._state["status"] = "NO_FIX"
-
-                if spd_raw:
-                    try:
-                        spd_kt = float(spd_raw)
-                        self._state["speed_knots"] = spd_kt
-                        self._state["speed_kmh"] = spd_kt * 1.852
-                    except ValueError:
-                        pass
-
-                if course_raw:
-                    try:
-                        self._state["course_deg"] = float(course_raw)
-                    except ValueError:
-                        pass
+                    self._state["speed_knots"] = 0.0
+                    self._state["speed_kmh"] = 0.0
+                    self._state["course_deg"] = 0.0
 
                 if utc_time_raw:
                     self._state["utc_time"] = utc_time_raw
@@ -234,6 +303,7 @@ class GpsDriver:
                 if qual == 0:
                     self._state["status"] = "NO_FIX"
                     self._state["fix_quality_desc"] = "No Fix"
+                    self._state["altitude_m"] = None
                 elif qual == 1:
                     self._state["status"] = "VALID"
                     self._state["fix_quality_desc"] = "GPS SPS Fix"
