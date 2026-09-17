@@ -1,0 +1,5 @@
+arrival_mono_ns,elapsed_ns,arrival_utc_time,nmea_time_utc,nmea_date,latitude,longitude,altitude_m,speed_kmh,speed_knots,course_deg,sats_tracked,hdop,status,raw_sentence
+3658930618639,0,2026-09-17T10:04:53.557819+00:00,,,,,,0.00,0.00,0.0,0,99.99,NO_FIX,"$GPRMC,,V,,,,,,,,,,N*53"
+3659930242394,0,2026-09-17T10:04:54.557373+00:00,,,,,,0.00,0.00,0.0,0,99.99,NO_FIX,"$GPRMC,,V,,,,,,,,,,N*53"
+3660930782330,0,2026-09-17T10:04:55.557894+00:00,,,,,,0.00,0.00,0.0,0,99.99,NO_FIX,"$GPRMC,,V,,,,,,,,,,N*53"
+3661930603583,0,2026-09-17T10:04:56.557764+00:00,,,,,,0.00,0.00,0.0,0,99.99,NO_FIX,"$GPRMC,,V,,,,,,,,,,N*53"
