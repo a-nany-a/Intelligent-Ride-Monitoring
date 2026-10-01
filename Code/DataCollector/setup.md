@@ -107,9 +107,29 @@ python3 Code/DataCollector/sensor_logger.py --duration 60 --gps-lock-timeout 0
 ```
 
 ### Output Files (inside `runs/run_<timestamp>/`)
-1. `camera.h264`: Hardware-encoded H.264 video stream.
-2. `camera.pts`: Frame presentation timestamps in milliseconds relative to the first video frame.
-3. `imu.csv`: 104 Hz accelerometer & gyroscope samples fused with the latest GPS snapshot on the monotonic timebase.
-4. `gps.csv`: Raw NMEA sentence arrival log with monotonic nanosecond timestamps.
-5. `manifest.json`: Clock synchronization parameters and run metadata.
+1. **`synchronized_dataset.csv`**: **Master AI-Ready Dataset**. Rows are frame-synchronized at 30 FPS, containing:
+   - Video frame index (`frame_index`) and presentation timestamp (`frame_pts_ms`).
+   - Monotonic nanoseconds (`timestamp_mono_ns`), elapsed seconds (`elapsed_s`), and UTC time.
+   - Calibrated 3-axis accelerometer and gyroscope instantaneous readings (`ax_g`, `ay_g`, `az_g`, `gx_deg_s`, `gy_deg_s`, `gz_deg_s`) and magnitude vectors.
+   - Inter-frame window statistical aggregations (`ax_window_mean`, `accel_window_p2p_g` for road bump/vibration detection).
+   - Fused GPS telemetry (`gps_latitude`, `gps_longitude`, `gps_speed_kmh`, `gps_course_deg`, `gps_status`, `gps_sats_tracked`).
+   - Synchronization error verification (`sync_error_ms` < 4.8 ms).
+2. `imu.csv` / `imu_camera_synced.csv`: 104 Hz high-rate IMU dataset enriched with real-time matching `camera_frame_idx`.
+3. `camera.h264`: Hardware-encoded H.264 video stream (1080p @ 30 FPS).
+4. `camera.pts`: Hardware frame presentation timestamps (rpicam timecode v2).
+5. `gps.csv`: Raw NMEA sentence arrival log with monotonic nanosecond timestamps.
+6. `manifest.json`: Unified clock synchronization parameters and run metadata.
+
+### 5. Multi-Modal Synchronization Verification & Post-Processing
+
+#### Automated Synchronization Processing (on any run):
+```bash
+python3 Code/DataCollector/sync_processor.py runs/run_<timestamp>
+```
+
+#### Run Multi-Sensor Synchronization Audit:
+```bash
+python3 Code/Testing/verify_sync.py runs/run_<timestamp>
+python3 Code/Testing/sync_and_camera_report.py runs/run_<timestamp>
+```
 

@@ -27,5 +27,10 @@
   "imu_rate_hz": 104.0,
   "camera_fps": 30.0,
   "sync_cue_mono_ns": 606559583315,
-  "note": "IMU samples are periodic on monotonic clock; GPS is logged with arrival times and snapshotted per IMU row."
+  "note": "IMU samples are periodic on monotonic clock; GPS is logged with arrival times and snapshotted per IMU row.",
+  "camera_first_frame_mono_ns": 597296571604,
+  "camera_total_frames": 1772,
+  "synchronized_dataset_csv": "synchronized_dataset.csv",
+  "sync_mean_error_ms": 3.344,
+  "sync_max_error_ms": 319.445
 }

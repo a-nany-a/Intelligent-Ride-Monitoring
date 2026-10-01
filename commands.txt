@@ -1,0 +1,73 @@
+### 1. Running Commands
+
+#### Step 1: Preflight Health Check (Before Heading Out)
+Verifies that the IMU (I2C), GPS (UART), and Camera (CSI) are responding:
+```bash
+python3 Code/DataCollector/sensor_logger.py --preflight
+```
+
+---
+
+#### Step 2: Record a Synchronized Run
+
+**Standard Outdoors Run (Default 60 seconds):**
+Waits up to 120 seconds for satellite lock, then records video, IMU, and GPS:
+```bash
+python3 Code/DataCollector/sensor_logger.py --duration 60
+```
+
+**Longer Collection Run (e.g., 5-minute road trip):**
+```bash
+python3 Code/DataCollector/sensor_logger.py --duration 300
+```
+
+**Bench / Indoor Testing (Skip waiting for GPS lock):**
+Starts recording immediately without waiting for GPS satellites:
+```bash
+python3 Code/DataCollector/sensor_logger.py --duration 30 --gps-lock-timeout 0
+```
+
+---
+
+#### Step 3: Verify the Synchronized Run
+Audits clock drift, IMU jitter, camera frame drops, and the unified dataset:
+```bash
+# Audits the most recent run automatically:
+python3 Code/Testing/verify_sync.py
+
+# Or audit a specific run folder:
+python3 Code/Testing/verify_sync.py runs/run_20260910T163234
+```
+
+---
+
+### 2. How the "GPS Lock Thing" Works
+
+The GPS module (NEO-6M) needs line-of-sight to at least **4 satellites** in the sky to calculate a 3D fix (latitude, longitude, altitude, speed). 
+
+In [`sensor_logger.py`](file:///home/tanisha-p/College/Semester3/ESW/esw-m26-46_technomagic/Code/DataCollector/sensor_logger.py), the `--gps-lock-timeout` argument controls this behavior:
+
+1. **Default Behavior (`--gps-lock-timeout 120`)**:
+   - Before starting video and IMU recording, the program pauses and checks satellite status every second:
+     ```text
+     [*] Waiting for GPS fix (timeout: 120s)...
+     [GPS] Status: NO_FIX | Sats in view: 7 | Fix age: 0.8s
+     [GPS] Status: VALID (3D FIX) | Sats tracked: 8
+     [+] GPS Fix acquired! Starting synchronized recording...
+     ```
+   - If 120 seconds elapse without a lock, it prints a warning and **starts recording anyway** (marking GPS rows as `NO_FIX`) so your session is not ruined.
+
+2. **When to use `--gps-lock-timeout 0`**:
+   - **Indoors or in a lab/garage**: Satellites cannot penetrate concrete ceilings. Pass `--gps-lock-timeout 0` so the script does not waste 2 minutes waiting before recording.
+
+3. **How to check satellite signal live**:
+   If the GPS takes a long time to get a fix, run the interactive diagnostic dashboard:
+   ```bash
+   python3 Code/Testing/gps_diagnostic.py
+   ```
+   This displays a live bar chart of each satellite's signal strength (SNR 01–32) and confirms when a 3D fix is locked.
+
+4. **Hardware Tips for Fast GPS Lock on a Scooter**:
+   - **Antenna Direction**: The ceramic patch antenna must point **directly up at the sky** (metallic ground plane on the bottom, ceramic square on top).
+   - **RF Interference**: Keep the antenna at least 15–20 cm away from the Pi's CPU/USB 3.0 ports and the camera ribbon cable.
+   - **Cold Start**: On a cold start (first power-on of the day), acquiring a fix outdoors takes **30–60 seconds**. On warm restarts, it usually locks in **2–5 seconds**.

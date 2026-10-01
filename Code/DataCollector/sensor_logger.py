@@ -27,8 +27,10 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 try:
     from gps_driver import GpsDriver
+    from sync_processor import generate_synchronized_dataset
 except ImportError:
     from Code.DataCollector.gps_driver import GpsDriver
+    from Code.DataCollector.sync_processor import generate_synchronized_dataset
 
 # Sensor Defaults
 I2C_BUS, MPU_ADDRESS = 1, 0x68
@@ -334,6 +336,9 @@ def main():
 
         # 6. Open IMU CSV and Start Main Collection Loop
         imu_csv_path = run_dir / "imu.csv"
+        pts_path = run_dir / "camera.pts"
+        first_frame_mono_ns = None
+
         with imu_csv_path.open("w", newline="") as imu_file:
             iw = csv.writer(imu_file)
             iw.writerow([
@@ -345,10 +350,12 @@ def main():
                 "gps_latitude", "gps_longitude", "gps_altitude_m",
                 "gps_speed_kmh", "gps_speed_knots", "gps_course_deg",
                 "gps_status", "gps_sats_tracked", "gps_hdop", "gps_fix_age_ms",
+                "camera_frame_idx", "camera_pts_ms", "camera_sync_delta_ms",
             ])
 
             print(f"\n[*] Recording started! Duration: {args.duration:g}s. Press Ctrl+C to stop early.\n")
             loop_start = time.perf_counter()
+            cam_frame_period_ms = 1000.0 / args.camera_fps if args.camera_fps > 0 else 33.333
 
             while time.monotonic_ns() < end_ns:
                 # Precise delay pacing
@@ -360,6 +367,13 @@ def main():
                 sample_ns = time.monotonic_ns()
                 elapsed_ns = sample_ns - origin_ns
 
+                # Detect first camera frame timestamp anchor
+                if not args.no_camera and first_frame_mono_ns is None:
+                    if pts_path.exists() and pts_path.stat().st_size > 22:
+                        first_frame_mono_ns = sample_ns
+                        manifest["camera_first_frame_mono_ns"] = first_frame_mono_ns
+                        (run_dir / "manifest.json").write_text(json.dumps(manifest, indent=2) + "\n")
+
                 # Read IMU
                 ax, ay, az, gx, gy, gz = imu.read()
 
@@ -368,6 +382,20 @@ def main():
                 lat_str = f"{gps_snap['latitude']:.6f}" if gps_snap['latitude'] is not None else ""
                 lon_str = f"{gps_snap['longitude']:.6f}" if gps_snap['longitude'] is not None else ""
                 alt_str = f"{gps_snap['altitude_m']:.1f}" if gps_snap['altitude_m'] is not None else ""
+
+                # Real-time Camera Frame Mapping
+                if not args.no_camera and first_frame_mono_ns is not None:
+                    elapsed_cam_ms = (sample_ns - first_frame_mono_ns) / 1_000_000.0
+                    cam_idx = max(0, round(elapsed_cam_ms / cam_frame_period_ms))
+                    cam_pts = cam_idx * cam_frame_period_ms
+                    cam_delta = elapsed_cam_ms - cam_pts
+                    cam_frame_str = str(cam_idx)
+                    cam_pts_str = f"{cam_pts:.3f}"
+                    cam_delta_str = f"{cam_delta:+.2f}"
+                else:
+                    cam_frame_str = "-1"
+                    cam_pts_str = ""
+                    cam_delta_str = "PRE_ROLL" if not args.no_camera else "OFF"
 
                 # Write row
                 iw.writerow([
@@ -386,6 +414,9 @@ def main():
                     gps_snap["sats_tracked"],
                     gps_snap["hdop"] if gps_snap["hdop"] is not None else "",
                     f"{gps_snap['fix_age_ms']:.1f}" if isinstance(gps_snap['fix_age_ms'], float) else "",
+                    cam_frame_str,
+                    cam_pts_str,
+                    cam_delta_str,
                 ])
                 samples_collected += 1
 
@@ -412,7 +443,7 @@ def main():
                     elapsed_s = (sample_ns - origin_ns) / 1_000_000_000.0
                     actual_rate = samples_collected / (time.perf_counter() - loop_start)
                     gps_info = f"{gps_snap['status']} ({gps_snap['sats_tracked']} sats, {gps_snap['speed_kmh']:.1f} km/h)"
-                    cam_info = "REC" if (camera_proc is not None and camera_proc.poll() is None) else ("OFF" if args.no_camera else "ERR")
+                    cam_info = f"REC (F#{cam_frame_str})" if (camera_proc is not None and camera_proc.poll() is None) else ("OFF" if args.no_camera else "ERR")
                     print(f"Progress: {elapsed_s:5.1f}s / {args.duration:4.0f}s | IMU: {actual_rate:5.1f} Hz | GPS: {gps_info:24s} | Cam: {cam_info}")
 
     except KeyboardInterrupt:
@@ -443,7 +474,16 @@ def main():
         if 'gps_file' in locals() and not gps_file.closed:
             gps_file.close()
 
-    print(f"\n[+] Collection complete! Saved {samples_collected} IMU samples and video to: {run_dir}")
+        # Generate Unified Synchronized Multimodal Dataset
+        try:
+            print("\n[*] Fusing Camera, IMU, and GPS into unified synchronized dataset...")
+            synced_csv = generate_synchronized_dataset(run_dir)
+            if synced_csv:
+                print(f"[+] Master AI dataset created: {synced_csv}")
+        except Exception as sync_err:
+            print(f"[!] Warning: Could not generate synchronized dataset automatically: {sync_err}")
+
+    print(f"\n[+] Collection complete! Saved {samples_collected} IMU samples, video, and synchronized dataset to: {run_dir}")
     return 0
 
 

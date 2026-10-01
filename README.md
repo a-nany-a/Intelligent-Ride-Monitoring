@@ -80,10 +80,3 @@ Before submission, confirm that the repository contains:
 This starter repository is intended to help teams maintain consistency, professionalism, and evaluation readiness throughout the project lifecycle.
 
 """
-# Record for 60 seconds immediately (ignoring GPS lockout):
-python3 Code/DataCollector/sensor_logger.py --duration 60 --gps-lock-timeo
-# Generates Presentation/sync_telemetry_dashboard.png from the latest run:
-python3 Code/Testing/plot_sync_presentation.py
-# Audits latest run and prints the full quantified synchronization table:
-python3 Code/Testing/sync_and_camera_report.py
-"""
