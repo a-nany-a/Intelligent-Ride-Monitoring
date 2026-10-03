@@ -1,0 +1,16 @@
+[Unit]
+Description=TechNoMagic synchronized sensor collection
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=simple
+User=YOUR_PI_USER
+WorkingDirectory=/home/YOUR_PI_USER/esw-m26-46_technomagic
+ExecStart=/usr/bin/python3 Code/DataCollector/sensor_logger.py --duration 300 --gps-lock-timeout 90 --status-file /home/YOUR_PI_USER/esw-m26-46_technomagic/current_status.json
+KillSignal=SIGTERM
+TimeoutStopSec=30
+Restart=no
+
+[Install]
+WantedBy=multi-user.target

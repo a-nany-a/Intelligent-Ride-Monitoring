@@ -372,8 +372,13 @@ class GpsDriver:
         snap["fix_age_ms"] = "" if fix_ns is None else (now_mono_ns - fix_ns) / 1_000_000.0
         return snap
 
-    def wait_for_fix(self, timeout_sec: float = 60.0, print_progress: bool = True) -> bool:
-        """Wait for a valid 2D/3D fix while providing live satellite progress feedback."""
+    def wait_for_fix(
+        self,
+        timeout_sec: float = 60.0,
+        print_progress: bool = True,
+        should_stop: Optional[Callable[[], bool]] = None,
+    ) -> bool:
+        """Wait for a valid fix, returning promptly when an optional stop request is made."""
         if timeout_sec <= 0:
             return True
 
@@ -384,6 +389,8 @@ class GpsDriver:
             print(f"[*] Waiting up to {timeout_sec:g}s for valid GPS fix outdoors...")
 
         while time.monotonic() < deadline:
+            if should_stop is not None and should_stop():
+                return False
             snap = self.snapshot()
             if snap["status"] == "VALID" and snap["latitude"] is not None:
                 if print_progress:

@@ -10,12 +10,14 @@ Outputs in each run directory:
   - imu.csv      : High-rate accelerometer & gyroscope samples fused with latest GPS state
   - gps.csv      : Raw NMEA sentence arrival log with monotonic timestamps
   - manifest.json: Metadata linking all streams to a shared monotonic clock
+  - status.json  : Live collection state for remote monitoring and safe shutdown confirmation
 """
 
 import argparse
 import csv
 import json
 import os
+import signal
 import shutil
 import subprocess
 import sys
@@ -45,6 +47,13 @@ GX_OFFSET, GY_OFFSET, GZ_OFFSET = 4.832687022900762, 1.3771603053435108, -1.0518
 
 def utc_now_iso() -> str:
     return datetime.now(timezone.utc).isoformat(timespec="microseconds")
+
+
+def write_json_atomically(path: Path, payload: dict) -> None:
+    """Replace a JSON file atomically so remote monitors never read a partial file."""
+    temporary_path = path.with_name(f".{path.name}.tmp")
+    temporary_path.write_text(json.dumps(payload, indent=2) + "\n", encoding="utf-8")
+    os.replace(temporary_path, path)
 
 
 class Imu:
@@ -160,6 +169,8 @@ def parse_args():
                         help="Seconds to wait for GPS fix before recording (default: 120, 0 disables the check)")
     parser.add_argument("--sync-cue-delay", type=float, default=10.0,
                         help="Seconds after start to prompt for camera/IMU sync tap (default: 10)")
+    parser.add_argument("--status-file", type=Path, default=None,
+                        help="Live JSON status path (default: <run-dir>/status.json)")
     parser.add_argument("--no-camera", action="store_true", help="Record IMU and GPS without camera")
     parser.add_argument("--preflight", action="store_true", help="Verify sensor connectivity and exit")
     return parser.parse_args()
@@ -221,6 +232,47 @@ def main():
     run_timestamp = datetime.now().strftime("run_%Y%m%dT%H%M%S")
     run_dir = args.output_dir / run_timestamp
     run_dir.mkdir(parents=True, exist_ok=False)
+    status_path = args.status_file or (run_dir / "status.json")
+    status_path.parent.mkdir(parents=True, exist_ok=True)
+
+    stop_requested = False
+    stop_signal = None
+    original_signal_handlers = {}
+    collection_error = None
+    stopped_early = False
+    synced_csv = None
+    last_gps_snap = None
+
+    def request_stop(signum, _frame):
+        """Let the collection loop and finally block close files cleanly."""
+        nonlocal stop_requested, stop_signal
+        stop_requested = True
+        stop_signal = signum
+
+    def publish_status(phase: str, **extra) -> None:
+        """Publish a lightweight, VNC/dashboard-friendly state snapshot."""
+        payload = {
+            "phase": phase,
+            "updated_utc": utc_now_iso(),
+            "run_directory": str(run_dir),
+            "duration_seconds": args.duration,
+            "samples_collected": samples_collected,
+            "camera_enabled": not args.no_camera,
+            "stop_requested": stop_requested,
+        }
+        if last_gps_snap is not None:
+            payload["gps"] = {
+                "status": last_gps_snap["status"],
+                "satellites_tracked": last_gps_snap["sats_tracked"],
+                "speed_kmh": last_gps_snap["speed_kmh"],
+                "hdop": last_gps_snap["hdop"],
+            }
+        payload.update(extra)
+        try:
+            write_json_atomically(status_path, payload)
+        except OSError as error:
+            # A monitor must never be able to stop sensor capture by failing to write status.
+            print(f"[!] Could not update status file {status_path}: {error}")
 
     print("==================================================")
     print(f" Synchronized Data Collection: {run_timestamp}")
@@ -234,6 +286,10 @@ def main():
     camera_stderr = None
     sync_cue_announced = False
     samples_collected = 0
+
+    for signum in (signal.SIGINT, signal.SIGTERM):
+        original_signal_handlers[signum] = signal.signal(signum, request_stop)
+    publish_status("initializing")
 
     try:
         # 1. Initialize IMU
@@ -298,10 +354,18 @@ def main():
 
         # Wait for GPS fix if requested
         if args.gps_lock_timeout > 0:
-            got_fix = gps.wait_for_fix(timeout_sec=args.gps_lock_timeout, print_progress=True)
-            if not got_fix:
+            publish_status("waiting_for_gps")
+            got_fix = gps.wait_for_fix(
+                timeout_sec=args.gps_lock_timeout,
+                print_progress=True,
+                should_stop=lambda: stop_requested,
+            )
+            if not got_fix and not stop_requested:
                 print(f"[!] Warning: No GPS fix within {args.gps_lock_timeout:g}s. Proceeding with recording (status will be NO_FIX).")
                 print("    (To skip waiting next time, pass --gps-lock-timeout 0)")
+            last_gps_snap = gps.snapshot()
+            if stop_requested:
+                raise KeyboardInterrupt
 
         # 3. Start Camera Recording
         camera_launch_ns = None
@@ -354,10 +418,11 @@ def main():
             ])
 
             print(f"\n[*] Recording started! Duration: {args.duration:g}s. Press Ctrl+C to stop early.\n")
+            publish_status("recording", elapsed_seconds=0.0)
             loop_start = time.perf_counter()
             cam_frame_period_ms = 1000.0 / args.camera_fps if args.camera_fps > 0 else 33.333
 
-            while time.monotonic_ns() < end_ns:
+            while time.monotonic_ns() < end_ns and not stop_requested:
                 # Precise delay pacing
                 now_ns = time.monotonic_ns()
                 delay_ns = next_sample_ns - now_ns
@@ -379,6 +444,7 @@ def main():
 
                 # Get latest GPS snapshot
                 gps_snap = gps.snapshot(sample_ns)
+                last_gps_snap = gps_snap
                 lat_str = f"{gps_snap['latitude']:.6f}" if gps_snap['latitude'] is not None else ""
                 lon_str = f"{gps_snap['longitude']:.6f}" if gps_snap['longitude'] is not None else ""
                 alt_str = f"{gps_snap['altitude_m']:.1f}" if gps_snap['altitude_m'] is not None else ""
@@ -445,12 +511,27 @@ def main():
                     gps_info = f"{gps_snap['status']} ({gps_snap['sats_tracked']} sats, {gps_snap['speed_kmh']:.1f} km/h)"
                     cam_info = f"REC (F#{cam_frame_str})" if (camera_proc is not None and camera_proc.poll() is None) else ("OFF" if args.no_camera else "ERR")
                     print(f"Progress: {elapsed_s:5.1f}s / {args.duration:4.0f}s | IMU: {actual_rate:5.1f} Hz | GPS: {gps_info:24s} | Cam: {cam_info}")
+                    publish_status(
+                        "recording",
+                        elapsed_seconds=round(elapsed_s, 3),
+                        imu_rate_hz=round(actual_rate, 2),
+                        camera_status=cam_info,
+                    )
+
+            if stop_requested:
+                stopped_early = True
+                print("\n[*] Stop requested; finalizing the current run safely...")
+                publish_status("stopping", signal=stop_signal)
 
     except KeyboardInterrupt:
+        # Covers an interrupt received before the signal handler is installed.
+        stopped_early = True
         print("\n[*] Stopping collection (interrupted by user)...")
     except Exception as e:
+        collection_error = str(e)
         print(f"\n[!] Error during collection: {e}")
     finally:
+        publish_status("finalizing", error=collection_error)
         # Cleanup Camera
         if camera_proc is not None and camera_proc.poll() is None:
             print("[*] Finalizing camera recording...")
@@ -483,7 +564,20 @@ def main():
         except Exception as sync_err:
             print(f"[!] Warning: Could not generate synchronized dataset automatically: {sync_err}")
 
-    print(f"\n[+] Collection complete! Saved {samples_collected} IMU samples, video, and synchronized dataset to: {run_dir}")
+        for signum, previous_handler in original_signal_handlers.items():
+            signal.signal(signum, previous_handler)
+
+    if collection_error:
+        publish_status("failed", error=collection_error, synchronized_dataset=str(synced_csv) if synced_csv else None)
+        print(f"\n[!] Collection failed after {samples_collected} IMU samples. Partial data is in: {run_dir}")
+        return 1
+
+    final_phase = "stopped" if stopped_early else "complete"
+    publish_status(final_phase, synchronized_dataset=str(synced_csv) if synced_csv else None)
+    if stopped_early:
+        print(f"\n[+] Collection stopped safely. Saved {samples_collected} IMU samples, video, and synchronized dataset to: {run_dir}")
+    else:
+        print(f"\n[+] Collection complete! Saved {samples_collected} IMU samples, video, and synchronized dataset to: {run_dir}")
     return 0
 
 

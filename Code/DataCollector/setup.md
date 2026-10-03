@@ -48,6 +48,27 @@ sudo reboot
 
 *(Alternatively via `sudo raspi-config` -> Interface Options -> Serial Port: Login Shell: **No**, Serial Hardware: **Yes**).*
 
+### Step 2.3: Headless VNC setup for power-bank field collection
+
+VNC is configured in Raspberry Pi OS; it does **not** require a change to the sensor code. Install the desktop edition of Raspberry Pi OS (VNC is not available on Raspberry Pi OS Lite), configure the Pi to join your phone hotspot or another trusted Wi-Fi network, and enable SSH during imaging as a fallback.
+
+On current Raspberry Pi OS, enable the included WayVNC server:
+
+```bash
+sudo raspi-config
+# Interface Options -> VNC -> Yes
+```
+
+Connect the laptop or phone and the Pi to the same hotspot, then use the Pi's hostname or its IP address with a VNC client. Find the IP with:
+
+```bash
+hostname -I
+```
+
+If the team specifically needs **RealVNC** rather than the built-in WayVNC server, select `Advanced Options -> Wayland -> X11` in `raspi-config`, reboot, then install `realvnc-vnc-server` as documented by RealVNC. Do not expose VNC port 5900 directly to the public internet; use only the hotspot/LAN or a VPN.
+
+The collector now writes `status.json` inside each run directory once per second. It shows `waiting_for_gps`, `recording`, `stopping`, `complete`, or `failed`, plus GPS and camera health. This makes the state visible from VNC or over SSH without interrupting capture. A VNC window is for setup, preflight, and starting/stopping runs; do not operate a laptop or phone while riding.
+
 ---
 
 ## 3. Sensor Testing & Diagnostics
@@ -106,6 +127,15 @@ python3 Code/DataCollector/sensor_logger.py --duration 300 --gps-lock-timeout 90
 python3 Code/DataCollector/sensor_logger.py --duration 60 --gps-lock-timeout 0
 ```
 
+### Power-bank workflow
+
+1. Charge a power bank capable of a stable **5 V / 3 A minimum for Pi 4** (or **5 V / 5 A USB-C PD for Pi 5**) and use a short, good-quality USB-C cable.
+2. Boot the Pi while stationary, connect over VNC/SSH, and run the preflight check.
+3. Outdoors, start a bounded collection run (for example `--duration 300`) and confirm `status.json` reports `recording`.
+4. Let the run finish or stop it with `Ctrl+C` / `systemctl stop`; wait for the `complete` or `stopped` status before unplugging the power bank. Never disconnect power to stop a capture because it can corrupt the video or CSV files.
+
+For an optional boot/service deployment template, see [`../Deployment/sensor-collector.service.example`](../Deployment/sensor-collector.service.example). Replace its placeholders before installing it.
+
 ### Output Files (inside `runs/run_<timestamp>/`)
 1. **`synchronized_dataset.csv`**: **Master AI-Ready Dataset**. Rows are frame-synchronized at 30 FPS, containing:
    - Video frame index (`frame_index`) and presentation timestamp (`frame_pts_ms`).
@@ -119,6 +149,7 @@ python3 Code/DataCollector/sensor_logger.py --duration 60 --gps-lock-timeout 0
 4. `camera.pts`: Hardware frame presentation timestamps (rpicam timecode v2).
 5. `gps.csv`: Raw NMEA sentence arrival log with monotonic nanosecond timestamps.
 6. `manifest.json`: Unified clock synchronization parameters and run metadata.
+7. `status.json`: Live/final run state, including collection phase, sample count, and latest GPS/camera health.
 
 ### 5. Multi-Modal Synchronization Verification & Post-Processing
 
@@ -132,4 +163,3 @@ python3 Code/DataCollector/sync_processor.py runs/run_<timestamp>
 python3 Code/Testing/verify_sync.py runs/run_<timestamp>
 python3 Code/Testing/sync_and_camera_report.py runs/run_<timestamp>
 ```
-
