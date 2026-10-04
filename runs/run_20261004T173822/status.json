@@ -1,0 +1,18 @@
+{
+  "phase": "recording",
+  "updated_utc": "2026-10-04T12:11:57.936857+00:00",
+  "run_directory": "runs/run_20261004T173822",
+  "duration_seconds": 900.0,
+  "samples_collected": 22256,
+  "camera_enabled": true,
+  "stop_requested": false,
+  "gps": {
+    "status": "NO_FIX",
+    "satellites_tracked": 0,
+    "speed_kmh": 0.0,
+    "hdop": 99.99
+  },
+  "elapsed_seconds": 214.653,
+  "imu_rate_hz": 103.69,
+  "camera_status": "REC (F#5943)"
+}
