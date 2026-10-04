@@ -1,0 +1,16 @@
+{
+  "phase": "stopped",
+  "updated_utc": "2026-10-03T12:06:56.451005+00:00",
+  "run_directory": "runs/run_20261003T173043",
+  "duration_seconds": 900.0,
+  "samples_collected": 38164,
+  "camera_enabled": true,
+  "stop_requested": true,
+  "gps": {
+    "status": "VALID",
+    "satellites_tracked": 5,
+    "speed_kmh": 0.088896,
+    "hdop": 1.83
+  },
+  "synchronized_dataset": "/home/esw/esw-m26-46_technomagic/runs/run_20261003T173043/synchronized_dataset.csv"
+}
