@@ -1,107 +1,137 @@
-import time
-from smbus2 import SMBus
+#!/usr/bin/env python3
+"""Six-position calibration for the MPU-6500 (accelerometer bias + scale, gyroscope bias).
 
-BUS = 1
-ADDRESS = 0x68
+The sensor is placed still in six orientations so that each axis points straight up and
+straight down once. For every axis i, with u_i / d_i the mean reading when that axis
+points up / down:
 
-PWR_MGMT_1 = 0x6B
-ACCEL_XOUT_H = 0x3B
-GYRO_XOUT_H = 0x43
+    bias_i  = (u_i + d_i) / 2        (zero-g offset)
+    scale_i = (u_i - d_i) / 2        (reading per 1 g, ideally 1.0)
 
-bus = SMBus(BUS)
+Corrected acceleration is a_i = (raw_i - bias_i) / scale_i. Gyroscope bias is the mean
+gyro reading across all six still positions. A single flat measurement (the previous
+method) can only find bias, and only if the board is perfectly level; this method
+needs neither assumption.
 
-# Wake up MPU-6500
-bus.write_byte_data(ADDRESS, PWR_MGMT_1, 0x00)
-time.sleep(0.1)
+Results are written to Code/DataCollector/imu_calibration.json, which sensor_logger.py
+loads at startup. Calibrate with the same range / filter settings used for collection,
+ideally with the IMU already inside its enclosure (use the flat faces of the case).
+"""
+
+import argparse
+import statistics
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "DataCollector"))
+from imu_driver import (ACCEL_RANGES, DEFAULT_ACCEL_RANGE_G, DEFAULT_CALIBRATION_PATH,  # noqa: E402
+                        DEFAULT_DLPF_CFG, DEFAULT_GYRO_RANGE_DPS, GYRO_DLPF, GYRO_RANGES, Imu,
+                        ImuCalibration)
+
+POSITIONS = [
+    ("+Z", 2, +1, "flat, chip/components facing UP"),
+    ("-Z", 2, -1, "flat, upside down (chip facing DOWN)"),
+    ("+X", 0, +1, "on its edge, X-axis arrow pointing UP"),
+    ("-X", 0, -1, "on its edge, X-axis arrow pointing DOWN"),
+    ("+Y", 1, +1, "on its edge, Y-axis arrow pointing UP"),
+    ("-Y", 1, -1, "on its edge, Y-axis arrow pointing DOWN"),
+]
+AXES = "XYZ"
 
 
-def read_word(register):
-    high = bus.read_byte_data(ADDRESS, register)
-    low = bus.read_byte_data(ADDRESS, register + 1)
-
-    value = (high << 8) | low
-
-    if value >= 32768:
-        value -= 65536
-
-    return value
+def parse_args():
+    parser = argparse.ArgumentParser(description="Six-position MPU-6500 calibration")
+    parser.add_argument("--output", type=Path, default=DEFAULT_CALIBRATION_PATH, help="Calibration JSON path")
+    parser.add_argument("--seconds", type=float, default=4.0, help="Averaging time per position (default: 4)")
+    parser.add_argument("--accel-range", type=int, default=DEFAULT_ACCEL_RANGE_G, choices=sorted(ACCEL_RANGES))
+    parser.add_argument("--gyro-range", type=int, default=DEFAULT_GYRO_RANGE_DPS, choices=sorted(GYRO_RANGES))
+    parser.add_argument("--dlpf", type=int, default=DEFAULT_DLPF_CFG, choices=sorted(GYRO_DLPF))
+    return parser.parse_args()
 
 
-print("MPU-6500 Calibration")
-print("====================")
-print()
-print("Keep the sensor COMPLETELY STILL.")
-print("Place it on a flat, stable surface.")
-print("Starting in 5 seconds...")
+def measure_position(imu: Imu, label: str, axis: int, sign: int, description: str, seconds: float) -> dict:
+    """Prompt, then average a still capture; repeat until it is still and the right axis is vertical."""
+    while True:
+        input(f"\n[{label}] Place the IMU {description}. Hold it completely still and press Enter...")
+        imu.capture_stationary(0.5)  # let hands settle and the filter flush
+        capture = imu.capture_stationary(seconds)
+        mean = capture["raw_mean"]
+        std = capture["raw_std"]
+        print(f"    accel mean = ({mean[0]:+.4f}, {mean[1]:+.4f}, {mean[2]:+.4f}) g | "
+              f"std = ({std[0]:.4f}, {std[1]:.4f}, {std[2]:.4f}) g")
+        if not capture["is_still"]:
+            print("    [!] Sensor moved during capture. Retrying this position.")
+            continue
+        if mean[axis] * sign < 0.8:
+            dominant = max(range(3), key=lambda i: abs(mean[i]))
+            facing = ("+" if mean[dominant] > 0 else "-") + AXES[dominant]
+            print(f"    [!] Expected {label} up but {facing} is up. Re-orient and retry.")
+            continue
+        return capture
 
-for i in range(5, 0, -1):
-    print(i)
-    time.sleep(1)
 
-print()
-print("Collecting 500 samples...")
-print("DO NOT MOVE THE SENSOR.")
-print()
+def main() -> int:
+    args = parse_args()
+    imu = Imu(accel_range_g=args.accel_range, gyro_range_dps=args.gyro_range, dlpf_cfg=args.dlpf,
+              calibration=ImuCalibration(method="uncalibrated"))
+    print("MPU-6500 Six-Position Calibration")
+    print("=================================")
+    print(f"IMU config: {imu.config_summary()}")
+    print("Use a flat, level, vibration-free surface. Press Ctrl+C to abort.")
 
-ax_sum = ay_sum = az_sum = 0
-gx_sum = gy_sum = gz_sum = 0
+    captures = {}
+    try:
+        for label, axis, sign, description in POSITIONS:
+            captures[label] = measure_position(imu, label, axis, sign, description, args.seconds)
+    except KeyboardInterrupt:
+        print("\nCalibration cancelled; nothing was saved.")
+        return 1
+    finally:
+        imu.close()
 
-samples = 500
+    bias, scale = [], []
+    for axis_index, axis in enumerate(AXES):
+        up = captures[f"+{axis}"]["raw_mean"][axis_index]
+        down = captures[f"-{axis}"]["raw_mean"][axis_index]
+        bias.append((up + down) / 2.0)
+        scale.append((up - down) / 2.0)
 
-try:
-    for _ in range(samples):
+    gyro_bias = [statistics.fmean(c["raw_mean"][3 + i] for c in captures.values()) for i in range(3)]
+    temperature = statistics.fmean(c["temperature_c"] for c in captures.values())
 
-        ax = read_word(ACCEL_XOUT_H) / 16384.0
-        ay = read_word(ACCEL_XOUT_H + 2) / 16384.0
-        az = read_word(ACCEL_XOUT_H + 4) / 16384.0
+    calibration = ImuCalibration(
+        accel_bias_g=bias,
+        accel_scale=scale,
+        gyro_bias_dps=gyro_bias,
+        method="six_position",
+        who_am_i=f"0x{imu.who_am_i:02X}",
+        accel_range_g=args.accel_range,
+        gyro_range_dps=args.gyro_range,
+        dlpf_cfg=args.dlpf,
+        temperature_c=round(temperature, 2),
+        positions={k: {"raw_mean": v["raw_mean"], "raw_std": v["raw_std"]} for k, v in captures.items()},
+    )
 
-        gx = read_word(GYRO_XOUT_H) / 131.0
-        gy = read_word(GYRO_XOUT_H + 2) / 131.0
-        gz = read_word(GYRO_XOUT_H + 4) / 131.0
+    # Residual check: every still position should read |a| = 1 g after correction.
+    residuals = []
+    for capture in captures.values():
+        a = calibration.apply(tuple(capture["raw_mean"]))[:3]
+        residuals.append(abs(sum(x * x for x in a) ** 0.5 - 1.0))
 
-        ax_sum += ax
-        ay_sum += ay
-        az_sum += az
-
-        gx_sum += gx
-        gy_sum += gy
-        gz_sum += gz
-
-        time.sleep(0.01)
-
-    ax_avg = ax_sum / samples
-    ay_avg = ay_sum / samples
-    az_avg = az_sum / samples
-
-    gx_avg = gx_sum / samples
-    gy_avg = gy_sum / samples
-    gz_avg = gz_sum / samples
-
-    print("CALIBRATION RESULTS")
+    print("\nCALIBRATION RESULTS")
     print("===================")
-    print(f"Average Ax = {ax_avg:+.4f} g")
-    print(f"Average Ay = {ay_avg:+.4f} g")
-    print(f"Average Az = {az_avg:+.4f} g")
-    print()
-    print(f"Gyro X bias = {gx_avg:+.4f} deg/s")
-    print(f"Gyro Y bias = {gy_avg:+.4f} deg/s")
-    print(f"Gyro Z bias = {gz_avg:+.4f} deg/s")
+    for i, axis in enumerate(AXES):
+        print(f"Accel {axis}: bias = {bias[i]:+.4f} g | scale = {scale[i]:.4f}")
+    print(f"Gyro bias: ({gyro_bias[0]:+.3f}, {gyro_bias[1]:+.3f}, {gyro_bias[2]:+.3f}) deg/s at {temperature:.1f} C")
+    print(f"Max |1 g| residual after correction: {max(residuals) * 1000:.1f} mg")
+    if any(abs(s - 1.0) > 0.1 for s in scale):
+        print("[!] A scale factor is >10% from 1.0; check the orientations and re-run.")
 
-    # Save calibration values
-    with open("imu_calibration.txt", "w") as f:
-        f.write(f"AX_OFFSET={ax_avg}\n")
-        f.write(f"AY_OFFSET={ay_avg}\n")
-        f.write(f"AZ_OFFSET={az_avg - 1.0}\n")
-        f.write(f"GX_OFFSET={gx_avg}\n")
-        f.write(f"GY_OFFSET={gy_avg}\n")
-        f.write(f"GZ_OFFSET={gz_avg}\n")
+    args.output.parent.mkdir(parents=True, exist_ok=True)
+    calibration.save(args.output)
+    print(f"\nCalibration saved to: {args.output}")
+    return 0
 
-    print()
-    print("Calibration saved to:")
-    print("imu_calibration.txt")
 
-except KeyboardInterrupt:
-    print("\nCalibration cancelled.")
-
-finally:
-    bus.close()
+if __name__ == "__main__":
+    sys.exit(main())

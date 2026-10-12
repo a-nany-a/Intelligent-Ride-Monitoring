@@ -7,6 +7,8 @@ onto a single monotonic timebase (time.monotonic_ns()).
 Outputs in each run directory:
   - camera.h264  : Hardware-encoded H.264 video stream
   - camera.pts   : Frame presentation timestamps (milliseconds relative to first frame)
+  - camera_metadata.txt : Per-frame libcamera metadata incl. SensorTimestamp (CLOCK_MONOTONIC ns),
+                          used by sync_processor.py to place every frame on the IMU clock exactly
   - imu.csv      : High-rate accelerometer & gyroscope samples fused with latest GPS state
   - gps.csv      : Raw NMEA sentence arrival log with monotonic timestamps
   - manifest.json: Metadata linking all streams to a shared monotonic clock
@@ -29,20 +31,18 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 try:
     from gps_driver import GpsDriver
+    from imu_driver import (ACCEL_RANGES, DEFAULT_ACCEL_RANGE_G, DEFAULT_DLPF_CFG, DEFAULT_GYRO_RANGE_DPS,
+                            GYRO_DLPF, GYRO_RANGES, Imu, load_calibration)
     from sync_processor import generate_synchronized_dataset
 except ImportError:
     from Code.DataCollector.gps_driver import GpsDriver
+    from Code.DataCollector.imu_driver import (ACCEL_RANGES, DEFAULT_ACCEL_RANGE_G, DEFAULT_DLPF_CFG,
+                                               DEFAULT_GYRO_RANGE_DPS, GYRO_DLPF, GYRO_RANGES, Imu,
+                                               load_calibration)
     from Code.DataCollector.sync_processor import generate_synchronized_dataset
 
 # Sensor Defaults
-I2C_BUS, MPU_ADDRESS = 1, 0x68
 GPS_PORT, GPS_BAUDRATE = "/dev/serial0", 9600
-PWR_MGMT_1, ACCEL_XOUT_H = 0x6B, 0x3B
-WHO_AM_I = 0x75
-
-# IMU Calibration Offsets
-AX_OFFSET, AY_OFFSET, AZ_OFFSET = -0.0374140625, 0.02497607421875, 0.09960644531250007
-GX_OFFSET, GY_OFFSET, GZ_OFFSET = 4.832687022900762, 1.3771603053435108, -1.0518167938931298
 
 
 def utc_now_iso() -> str:
@@ -56,74 +56,27 @@ def write_json_atomically(path: Path, payload: dict) -> None:
     os.replace(temporary_path, path)
 
 
-class Imu:
-    """MPU-6500 / MPU-6050 I2C interface with calibrated physical units."""
-    def __init__(self, bus_id=I2C_BUS, address=MPU_ADDRESS):
-        try:
-            from smbus2 import SMBus
-        except ImportError as error:
-            raise RuntimeError("Install smbus2: python3 -m pip install smbus2") from error
+def build_imu(args):
+    """Create the IMU with calibration loaded from the JSON file produced on this sensor."""
+    calibration, calibration_path = load_calibration(args.imu_calibration)
+    if calibration_path is None:
+        print(f"[!] No IMU calibration file at {args.imu_calibration}. Accelerometer is UNCALIBRATED.")
+        print("    Run: python3 Code/Testing/imu_calibrate.py (six-position calibration)")
+    imu = Imu(accel_range_g=args.accel_range, gyro_range_dps=args.gyro_range,
+              dlpf_cfg=args.dlpf, calibration=calibration)
+    if calibration.accel_range_g not in (None, imu.accel_range_g) or calibration.gyro_range_dps not in (None, imu.gyro_range_dps):
+        print(f"[!] Calibration was made at +-{calibration.accel_range_g} g / +-{calibration.gyro_range_dps} deg/s but "
+              f"the IMU now runs at +-{imu.accel_range_g} g / +-{imu.gyro_range_dps} deg/s. Re-run imu_calibrate.py.")
+    return imu, calibration, calibration_path
 
-        self.bus_id = bus_id
-        self.address = address
-        self.bus = SMBus(bus_id)
-        # Wake up MPU sensor (clear sleep bit in PWR_MGMT_1)
-        self.bus.write_byte_data(self.address, PWR_MGMT_1, 0x00)
-        time.sleep(0.1)
-        self._last_reading = (0.0, 0.0, 1.0, 0.0, 0.0, 0.0)
-        self._consecutive_errors = 0
 
-    def identity(self) -> int:
-        return self.bus.read_byte_data(self.address, WHO_AM_I)
-
-    def read(self):
-        """Read 14-byte block with automatic retry to survive transient I2C bus glitches."""
-        data = None
-        for attempt in range(3):
-            try:
-                data = self.bus.read_i2c_block_data(self.address, ACCEL_XOUT_H, 14)
-                self._consecutive_errors = 0
-                break
-            except OSError:
-                if attempt < 2:
-                    time.sleep(0.0005)  # 500 us retry backoff
-                else:
-                    self._consecutive_errors += 1
-                    if self._consecutive_errors > 25:
-                        # Sensor is permanently unplugged/disconnected
-                        raise
-                    # Hold last known sample for transient glitch (preserves the run)
-                    return self._last_reading
-
-        def signed_16(high, low):
-            val = (high << 8) | low
-            return val - 65536 if val >= 32768 else val
-
-        ax_raw = signed_16(data[0], data[1])
-        ay_raw = signed_16(data[2], data[3])
-        az_raw = signed_16(data[4], data[5])
-        # data[6], data[7] is temperature
-        gx_raw = signed_16(data[8], data[9])
-        gy_raw = signed_16(data[10], data[11])
-        gz_raw = signed_16(data[12], data[13])
-
-        # Convert to g and deg/sec, apply calibration offsets
-        ax = (ax_raw / 16384.0) - AX_OFFSET
-        ay = (ay_raw / 16384.0) - AY_OFFSET
-        az = (az_raw / 16384.0) - AZ_OFFSET
-
-        gx = (gx_raw / 131.0) - GX_OFFSET
-        gy = (gy_raw / 131.0) - GY_OFFSET
-        gz = (gz_raw / 131.0) - GZ_OFFSET
-
-        self._last_reading = (ax, ay, az, gx, gy, gz)
-        return self._last_reading
-
-    def close(self):
-        try:
-            self.bus.close()
-        except Exception:
-            pass
+def rpicam_supports_metadata(binary: str) -> bool:
+    """Older rpicam-apps builds lack --metadata; probe so the run never fails on an unknown flag."""
+    try:
+        result = subprocess.run([binary, "--help"], capture_output=True, text=True, timeout=10)
+        return "--metadata" in (result.stdout + result.stderr)
+    except Exception:
+        return False
 
 
 def start_camera_recording(run_dir: Path, args):
@@ -135,6 +88,7 @@ def start_camera_recording(run_dir: Path, args):
     pts_path = run_dir / "camera.pts"
     video_path = run_dir / "camera.h264"
     stderr_path = run_dir / "camera.stderr.log"
+    metadata_path = run_dir / "camera_metadata.txt"
 
     command = [
         binary,
@@ -148,6 +102,11 @@ def start_camera_recording(run_dir: Path, args):
         "--save-pts", str(pts_path),
         "--output", str(video_path),
     ]
+    if rpicam_supports_metadata(binary):
+        # Per-frame SensorTimestamp is on CLOCK_MONOTONIC, the same clock as time.monotonic_ns().
+        command += ["--metadata", str(metadata_path), "--metadata-format", "txt"]
+    else:
+        print("[!] rpicam-vid has no --metadata option; frame timing will fall back to log-based estimation.")
 
     launch_ns = time.monotonic_ns()
     stderr_file = stderr_path.open("w")
@@ -172,6 +131,16 @@ def parse_args():
     parser.add_argument("--status-file", type=Path, default=None,
                         help="Live JSON status path (default: <run-dir>/status.json)")
     parser.add_argument("--no-camera", action="store_true", help="Record IMU and GPS without camera")
+    parser.add_argument("--imu-calibration", type=Path, default=None,
+                        help="IMU calibration JSON from imu_calibrate.py (default: Code/DataCollector/imu_calibration.json)")
+    parser.add_argument("--accel-range", type=int, default=DEFAULT_ACCEL_RANGE_G, choices=sorted(ACCEL_RANGES),
+                        help=f"Accelerometer full scale in g (default: {DEFAULT_ACCEL_RANGE_G})")
+    parser.add_argument("--gyro-range", type=int, default=DEFAULT_GYRO_RANGE_DPS, choices=sorted(GYRO_RANGES),
+                        help=f"Gyroscope full scale in deg/s (default: {DEFAULT_GYRO_RANGE_DPS})")
+    parser.add_argument("--dlpf", type=int, default=DEFAULT_DLPF_CFG, choices=sorted(GYRO_DLPF),
+                        help=f"IMU digital low-pass filter setting (default: {DEFAULT_DLPF_CFG} = ~41 Hz)")
+    parser.add_argument("--still-seconds", type=float, default=3.0,
+                        help="Seconds to hold the vehicle still at start for gyro bias + mount orientation (0 disables)")
     parser.add_argument("--preflight", action="store_true", help="Verify sensor connectivity and exit")
     return parser.parse_args()
 
@@ -185,10 +154,11 @@ def run_preflight(args):
     # 1. IMU Check
     print("[*] Checking MPU-6500 IMU on I2C bus 1...")
     try:
-        imu = Imu()
-        who = imu.identity()
+        imu, calibration, calibration_path = build_imu(args)
         sample = imu.read()
-        print(f"    [+] IMU OK! WHO_AM_I=0x{who:02X} | Accel=({sample[0]:+.2f}, {sample[1]:+.2f}, {sample[2]:+.2f})g")
+        print(f"    [+] IMU OK! {imu.config_summary()}")
+        print(f"        Calibration: {calibration.method} ({calibration_path or 'missing'})")
+        print(f"        Accel=({sample[0]:+.3f}, {sample[1]:+.3f}, {sample[2]:+.3f})g")
         imu.close()
     except Exception as e:
         print(f"    [!] IMU Check FAILED: {e}")
@@ -293,9 +263,22 @@ def main():
 
     try:
         # 1. Initialize IMU
-        imu = Imu()
-        who = imu.identity()
-        print(f"[*] IMU initialized (WHO_AM_I=0x{who:02X})")
+        imu, imu_calibration, imu_calibration_path = build_imu(args)
+        print(f"[*] IMU initialized: {imu.config_summary()}")
+        print(f"    Calibration: {imu_calibration.method} ({imu_calibration_path or 'missing'})")
+
+        # Per-run gyro bias (drifts with temperature) and mounting orientation (gravity vector).
+        runtime_bias = None
+        if args.still_seconds > 0:
+            publish_status("stationary_capture")
+            print(f"[*] Keep the vehicle COMPLETELY STILL (engine off) for {args.still_seconds:g}s...")
+            runtime_bias = imu.estimate_runtime_bias(args.still_seconds)
+            if runtime_bias["is_still"]:
+                print(f"    [+] Gyro bias re-estimated: {runtime_bias['gyro_bias_dps']} deg/s | "
+                      f"gravity {runtime_bias['gravity_vector_g']} g")
+            else:
+                print(f"    [!] Vehicle was moving (gyro std {runtime_bias['gyro_std_dps']} deg/s); "
+                      "using calibration-file gyro bias instead.")
 
         # 2. Initialize GPS Writer and Driver
         gps_csv_path = run_dir / "gps.csv"
@@ -394,14 +377,25 @@ def main():
             "imu_rate_hz": args.imu_rate,
             "camera_fps": args.camera_fps if not args.no_camera else 0,
             "sync_cue_mono_ns": origin_ns + round(args.sync_cue_delay * 1_000_000_000),
+            "camera_metadata_file": "camera_metadata.txt" if camera_cmd and "--metadata" in camera_cmd else None,
+            "imu_config": imu.config_summary(),
+            "imu_group_delay_ms": round(imu.group_delay_ms, 3),
+            "imu_timestamp": "midpoint of the I2C register read",
+            "imu_calibration": {
+                "file": str(imu_calibration_path) if imu_calibration_path else None,
+                "method": imu_calibration.method,
+                "created_utc": imu_calibration.created_utc,
+                "accel_bias_g": imu_calibration.accel_bias_g,
+                "accel_scale": imu_calibration.accel_scale,
+                "file_gyro_bias_dps": imu_calibration.gyro_bias_dps,
+                "runtime": runtime_bias,
+            },
             "note": "IMU samples are periodic on monotonic clock; GPS is logged with arrival times and snapshotted per IMU row.",
         }
         (run_dir / "manifest.json").write_text(json.dumps(manifest, indent=2) + "\n")
 
         # 6. Open IMU CSV and Start Main Collection Loop
         imu_csv_path = run_dir / "imu.csv"
-        pts_path = run_dir / "camera.pts"
-        first_frame_mono_ns = None
 
         with imu_csv_path.open("w", newline="") as imu_file:
             iw = csv.writer(imu_file)
@@ -414,13 +408,12 @@ def main():
                 "gps_latitude", "gps_longitude", "gps_altitude_m",
                 "gps_speed_kmh", "gps_speed_knots", "gps_course_deg",
                 "gps_status", "gps_sats_tracked", "gps_hdop", "gps_fix_age_ms",
-                "camera_frame_idx", "camera_pts_ms", "camera_sync_delta_ms",
+                "imu_read_ok",
             ])
 
             print(f"\n[*] Recording started! Duration: {args.duration:g}s. Press Ctrl+C to stop early.\n")
             publish_status("recording", elapsed_seconds=0.0)
             loop_start = time.perf_counter()
-            cam_frame_period_ms = 1000.0 / args.camera_fps if args.camera_fps > 0 else 33.333
 
             while time.monotonic_ns() < end_ns and not stop_requested:
                 # Precise delay pacing
@@ -429,18 +422,11 @@ def main():
                 if delay_ns > 0:
                     time.sleep(delay_ns / 1_000_000_000.0)
 
-                sample_ns = time.monotonic_ns()
-                elapsed_ns = sample_ns - origin_ns
-
-                # Detect first camera frame timestamp anchor
-                if not args.no_camera and first_frame_mono_ns is None:
-                    if pts_path.exists() and pts_path.stat().st_size > 22:
-                        first_frame_mono_ns = sample_ns
-                        manifest["camera_first_frame_mono_ns"] = first_frame_mono_ns
-                        (run_dir / "manifest.json").write_text(json.dumps(manifest, indent=2) + "\n")
-
-                # Read IMU
+                # Read IMU; timestamp is the midpoint of the I2C transfer
+                read_start_ns = time.monotonic_ns()
                 ax, ay, az, gx, gy, gz = imu.read()
+                sample_ns = (read_start_ns + time.monotonic_ns()) // 2
+                elapsed_ns = sample_ns - origin_ns
 
                 # Get latest GPS snapshot
                 gps_snap = gps.snapshot(sample_ns)
@@ -448,20 +434,6 @@ def main():
                 lat_str = f"{gps_snap['latitude']:.6f}" if gps_snap['latitude'] is not None else ""
                 lon_str = f"{gps_snap['longitude']:.6f}" if gps_snap['longitude'] is not None else ""
                 alt_str = f"{gps_snap['altitude_m']:.1f}" if gps_snap['altitude_m'] is not None else ""
-
-                # Real-time Camera Frame Mapping
-                if not args.no_camera and first_frame_mono_ns is not None:
-                    elapsed_cam_ms = (sample_ns - first_frame_mono_ns) / 1_000_000.0
-                    cam_idx = max(0, round(elapsed_cam_ms / cam_frame_period_ms))
-                    cam_pts = cam_idx * cam_frame_period_ms
-                    cam_delta = elapsed_cam_ms - cam_pts
-                    cam_frame_str = str(cam_idx)
-                    cam_pts_str = f"{cam_pts:.3f}"
-                    cam_delta_str = f"{cam_delta:+.2f}"
-                else:
-                    cam_frame_str = "-1"
-                    cam_pts_str = ""
-                    cam_delta_str = "PRE_ROLL" if not args.no_camera else "OFF"
 
                 # Write row
                 iw.writerow([
@@ -480,9 +452,7 @@ def main():
                     gps_snap["sats_tracked"],
                     gps_snap["hdop"] if gps_snap["hdop"] is not None else "",
                     f"{gps_snap['fix_age_ms']:.1f}" if isinstance(gps_snap['fix_age_ms'], float) else "",
-                    cam_frame_str,
-                    cam_pts_str,
-                    cam_delta_str,
+                    1 if imu.last_read_ok else 0,
                 ])
                 samples_collected += 1
 
@@ -509,13 +479,17 @@ def main():
                     elapsed_s = (sample_ns - origin_ns) / 1_000_000_000.0
                     actual_rate = samples_collected / (time.perf_counter() - loop_start)
                     gps_info = f"{gps_snap['status']} ({gps_snap['sats_tracked']} sats, {gps_snap['speed_kmh']:.1f} km/h)"
-                    cam_info = f"REC (F#{cam_frame_str})" if (camera_proc is not None and camera_proc.poll() is None) else ("OFF" if args.no_camera else "ERR")
+                    cam_info = "REC" if (camera_proc is not None and camera_proc.poll() is None) else ("OFF" if args.no_camera else "ERR")
                     print(f"Progress: {elapsed_s:5.1f}s / {args.duration:4.0f}s | IMU: {actual_rate:5.1f} Hz | GPS: {gps_info:24s} | Cam: {cam_info}")
+                    print(f"    Accel (g)   : X={ax:+6.3f}  Y={ay:+6.3f}  Z={az:+6.3f}  |A|={(ax*ax + ay*ay + az*az) ** 0.5:5.3f}")
+                    print(f"    Gyro (deg/s): X={gx:+7.2f}  Y={gy:+7.2f}  Z={gz:+7.2f}")
                     publish_status(
                         "recording",
                         elapsed_seconds=round(elapsed_s, 3),
                         imu_rate_hz=round(actual_rate, 2),
                         camera_status=cam_info,
+                        imu_latest={"accel_g": [round(ax, 4), round(ay, 4), round(az, 4)],
+                                    "gyro_deg_s": [round(gx, 3), round(gy, 3), round(gz, 3)]},
                     )
 
             if stop_requested:

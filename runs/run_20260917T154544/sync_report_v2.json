@@ -1,0 +1,22 @@
+{
+  "generated_utc": "2026-10-12T09:44:54+00:00",
+  "processor": "sync_processor.py v2",
+  "camera_timing": {
+    "method": "no_camera"
+  },
+  "imu": {
+    "samples": 207,
+    "duration_s": 1.979,
+    "mean_period_ms": 9.6085,
+    "period_jitter_std_ms": 0.1464,
+    "max_gap_ms": 10.621,
+    "stalls_over_30ms": 0,
+    "group_delay_ms_removed": 0.0,
+    "failed_reads_held": 0
+  },
+  "gps": {
+    "fixes": 0,
+    "latency_source": null,
+    "latency_median_ms": null
+  }
+}

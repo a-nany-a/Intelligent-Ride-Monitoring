@@ -1,403 +1,450 @@
 #!/usr/bin/env python3
-"""Multi-Modal Synchronization Processor for Two-Wheeler Sensor & Video Data.
+"""Multi-Modal Synchronization Processor (v2) for Two-Wheeler Sensor & Video Data.
 
-Fuses high-rate IMU (MPU-6500), asynchronous GPS (NEO-6M), and Camera Module 3 video
-into a unified, row-by-row synchronized CSV (`synchronized_dataset.csv`) tailored for
-AI/ML driving event recognition and quality determination models.
+Places camera frames (Camera Module 3), IMU samples (MPU-6500) and GPS fixes (NEO-6M)
+on one clock (CLOCK_MONOTONIC, the clock behind Python's time.monotonic_ns()) and writes
+NEW files next to the raw data, never touching the original outputs:
 
-Features:
-- Camera frame-to-sensor interpolation with sub-millisecond precision.
-- Inter-frame window statistical aggregation (mean, peak-to-peak vibration).
-- Enriches high-rate `imu.csv` with matching camera frame indices.
-- Works both automatically after a live run and retroactively on past recorded runs.
+  - synchronized_dataset_v2.csv : one row per camera frame, IMU interpolated to the frame time
+  - imu_camera_synced_v2.csv    : one row per IMU sample (104 Hz) with interpolated GPS and
+                                  the nearest camera frame
+  - sync_report_v2.json         : how frame 0 was anchored, its error bound, and stream stats
+
+How each stream gets a monotonic timestamp:
+  IMU    : sample_mono_ns logged by sensor_logger.py, minus the on-chip filter group delay.
+  Camera : (1) per-frame SensorTimestamp from camera_metadata.txt (exact, new runs), or
+           (2) for older runs without metadata, an estimate of frame 0 (see estimate_frame0).
+           Every later frame = frame 0 + its own PTS from camera.pts, so dropped frames are
+           handled correctly.
+  GPS    : NMEA arrival time minus the measured receiver->Pi latency (arrival UTC - fix UTC),
+           then linearly interpolated between 1 Hz fixes.
+
+Usage:
+  python3 Code/DataCollector/sync_processor.py runs/run_<timestamp>   # one run
+  python3 Code/DataCollector/sync_processor.py --all runs             # every run
 """
 
+import argparse
 import csv
 import json
 import math
-import os
 import re
 import sys
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Dict, List, Optional, Tuple
 
+import numpy as np
 
-def parse_camera_log_sensor_time(log_path: Path) -> Optional[float]:
-    """Extract libcamera sensor configuration monotonic time from stderr log."""
-    if not log_path.exists():
-        return None
+OUT_FRAMES = "synchronized_dataset_v2.csv"
+OUT_IMU = "imu_camera_synced_v2.csv"
+OUT_REPORT = "sync_report_v2.json"
+
+# Older runs have no per-frame sensor timestamps. Measured on the October runs that were
+# stopped with Ctrl+C (camera and logger receive SIGINT together, so the last frame and the
+# last IMU sample coincide): frame 0 arrives 0.74-0.94 s (median ~0.77 s) after libcamera
+# logs "Selected sensor format". The previous code assumed 0.066 s.
+LOG_TO_FRAME0_S = 0.77
+LOG_ANCHOR_UNCERTAINTY_S = 0.20
+# The end-of-run anchor is trusted only if it agrees with the log anchor within this window.
+END_ANCHOR_AGREEMENT_S = 0.35
+END_ANCHOR_UNCERTAINTY_S = 0.10
+
+# Median receiver->Pi latency measured on runs where the Pi clock was NTP-synced (0.10-0.26 s).
+GPS_DEFAULT_LATENCY_S = 0.15
+GPS_MAX_FIX_GAP_S = 2.5
+# Frames falling inside an IMU logging stall (gap > 3 sample periods) get no interpolated IMU values.
+IMU_MAX_BRACKET_MS = 30.0
+
+
+# ----------------------------------------------------------------------------- loading
+
+def load_manifest(run_dir: Path) -> dict:
     try:
-        for line in log_path.read_text(encoding="utf-8", errors="ignore").splitlines():
-            # Matches libcamera log format: [H:MM:SS.ns] ... Selected sensor format
-            m = re.match(r"^\[(\d+):(\d+):(\d+\.\d+)\]\s+.*Selected sensor format", line)
-            if m:
-                hours = float(m.group(1))
-                minutes = float(m.group(2))
-                seconds = float(m.group(3))
-                return hours * 3600.0 + minutes * 60.0 + seconds
+        return json.loads((run_dir / "manifest.json").read_text(encoding="utf-8"))
     except Exception:
-        pass
+        return {}
+
+
+def load_imu(run_dir: Path) -> Optional[Dict[str, np.ndarray]]:
+    """Read imu.csv, skipping truncated rows; returns column arrays or None if unusable."""
+    path = run_dir / "imu.csv"
+    if not path.exists():
+        return None
+    cols = {k: [] for k in ("t", "ax", "ay", "az", "gx", "gy", "gz", "ok")}
+    utc = []
+    with path.open(newline="", encoding="utf-8", errors="ignore") as f:
+        for row in csv.DictReader(f):
+            try:
+                values = [int(row["sample_mono_ns"])] + [float(row[k]) for k in
+                          ("ax_g", "ay_g", "az_g", "gx_deg_s", "gy_deg_s", "gz_deg_s")]
+            except (KeyError, TypeError, ValueError):
+                continue
+            for key, value in zip(("t", "ax", "ay", "az", "gx", "gy", "gz"), values):
+                cols[key].append(value)
+            cols["ok"].append(int(row.get("imu_read_ok") or 1))
+            utc.append(row.get("utc_time", ""))
+    if len(cols["t"]) < 10:
+        return None
+    data = {k: np.asarray(v, dtype=np.int64 if k in ("t", "ok") else np.float64) for k, v in cols.items()}
+    data["utc"] = np.asarray(utc, dtype=object)
+    return data
+
+
+def load_pts(run_dir: Path) -> np.ndarray:
+    path = run_dir / "camera.pts"
+    if not path.exists():
+        return np.empty(0)
+    values = []
+    for line in path.read_text(encoding="utf-8", errors="ignore").splitlines():
+        line = line.strip()
+        if line and not line.startswith("#"):
+            try:
+                values.append(float(line))
+            except ValueError:
+                pass
+    return np.asarray(values)
+
+
+def load_sensor_timestamps(run_dir: Path) -> Tuple[np.ndarray, np.ndarray]:
+    """Parse rpicam-vid --metadata txt output: blocks of Key=Value lines separated by blank lines."""
+    path = run_dir / "camera_metadata.txt"
+    if not path.exists():
+        return np.empty(0, dtype=np.int64), np.empty(0)
+    stamps, exposures = [], []
+    stamp, exposure = None, float("nan")
+    for line in path.read_text(encoding="utf-8", errors="ignore").splitlines() + [""]:
+        line = line.strip()
+        if not line:
+            if stamp is not None:
+                stamps.append(stamp)
+                exposures.append(exposure)
+            stamp, exposure = None, float("nan")
+        elif line.startswith("SensorTimestamp="):
+            stamp = int(line.split("=", 1)[1])
+        elif line.startswith("ExposureTime="):
+            exposure = float(line.split("=", 1)[1])
+    return np.asarray(stamps, dtype=np.int64), np.asarray(exposures)
+
+
+def libcamera_config_time_ns(run_dir: Path) -> Optional[int]:
+    """Monotonic time of libcamera's 'Selected sensor format' log line (libcamera logs CLOCK_MONOTONIC)."""
+    path = run_dir / "camera.stderr.log"
+    if not path.exists():
+        return None
+    for line in path.read_text(encoding="utf-8", errors="ignore").splitlines():
+        m = re.match(r"^\[(\d+):(\d+):(\d+)\.(\d+)\].*Selected sensor format", line)
+        if m:
+            frac = m.group(4).ljust(9, "0")[:9]
+            return ((int(m.group(1)) * 60 + int(m.group(2))) * 60 + int(m.group(3))) * 1_000_000_000 + int(frac)
     return None
 
 
-def determine_frame0_monotonic_ns(run_dir: Path, manifest: dict, pts_list: List[float], imu_rows: List[dict]) -> int:
-    """Determine the exact monotonic nanosecond timestamp of Camera Frame 0."""
-    # 1. Direct manifest anchor (recorded by new live logger)
-    if manifest.get("camera_first_frame_mono_ns"):
-        return int(manifest["camera_first_frame_mono_ns"])
+def camera_stopped_by_sigint(run_dir: Path) -> bool:
+    path = run_dir / "camera.stderr.log"
+    return path.exists() and "Received signal 2" in path.read_text(encoding="utf-8", errors="ignore")
 
-    # 2. Derive from libcamera stderr sensor configuration timestamp
-    log_path = run_dir / "camera.stderr.log"
-    sensor_mono_s = parse_camera_log_sensor_time(log_path)
-    if sensor_mono_s is not None:
-        # Frame 0 exposure completes ~2 sensor frame intervals (~66ms at 30fps) after format selection
-        estimated_frame0_ns = int((sensor_mono_s + 0.066) * 1_000_000_000)
-        return estimated_frame0_ns
 
-    # 3. Derive from camera command launch + typical libcamera pipeline start delay (~360ms)
-    launch_ns = manifest.get("camera_command_launch_mono_ns")
-    if launch_ns is not None:
-        return int(launch_ns + 360_000_000)
+def load_gps_fixes(run_dir: Path) -> Tuple[Dict[str, np.ndarray], dict]:
+    """Valid RMC fixes with an estimated fix-epoch monotonic time."""
+    path = run_dir / "gps.csv"
+    info = {"fixes": 0, "latency_source": None, "latency_median_ms": None}
+    rows = []
+    if path.exists():
+        with path.open(newline="", encoding="utf-8", errors="ignore") as f:
+            for row in csv.DictReader(f):
+                if row.get("status") != "VALID":
+                    continue
+                try:
+                    rows.append((int(row["arrival_mono_ns"]), row.get("arrival_utc_time", ""),
+                                 row.get("nmea_time_utc", ""), row.get("nmea_date", ""),
+                                 float(row["latitude"]), float(row["longitude"]),
+                                 float(row["speed_kmh"]), float(row["course_deg"])))
+                except (KeyError, TypeError, ValueError):
+                    continue
+    if not rows:
+        return {}, info
 
-    # 4. Fallback to origin_mono_ns
-    origin_ns = manifest.get("origin_mono_ns")
-    if origin_ns is not None:
-        return int(origin_ns)
+    latencies = []
+    for arrival_ns, arrival_utc, nmea_time, nmea_date, *_ in rows:
+        try:
+            arrival = datetime.fromisoformat(arrival_utc)
+            fix = datetime.strptime(nmea_date + nmea_time.split(".")[0], "%d%m%y%H%M%S").replace(tzinfo=timezone.utc)
+            fix_fraction = float("0." + nmea_time.split(".")[1]) if "." in nmea_time else 0.0
+            latencies.append((arrival - fix).total_seconds() - fix_fraction)
+        except (ValueError, IndexError):
+            latencies.append(float("nan"))
+    latencies = np.asarray(latencies)
+    median = float(np.nanmedian(latencies)) if np.isfinite(latencies).any() else float("nan")
+    if 0.0 < median < 1.0:
+        # Pi clock is NTP-synced: use each sentence's own latency (clipped to a sane range).
+        lat = np.where(np.isfinite(latencies), np.clip(latencies, 0.0, 1.0), median)
+        info["latency_source"] = "measured_per_fix (arrival_utc - nmea_utc)"
+    else:
+        lat = np.full(len(rows), GPS_DEFAULT_LATENCY_S)
+        median = GPS_DEFAULT_LATENCY_S
+        info["latency_source"] = "default (Pi clock not synced)"
+    info["latency_median_ms"] = round(median * 1000, 1)
 
-    # 5. Fallback to first IMU sample
-    if imu_rows:
-        return int(imu_rows[0]["sample_mono_ns"])
+    arr = np.asarray([r[0] for r in rows], dtype=np.int64)
+    fixes = {
+        "t": arr - (lat * 1e9).astype(np.int64),
+        "lat": np.asarray([r[4] for r in rows]),
+        "lon": np.asarray([r[5] for r in rows]),
+        "speed": np.asarray([r[6] for r in rows]),
+        "course": np.asarray([r[7] for r in rows]),
+    }
+    order = np.argsort(fixes["t"])
+    fixes = {k: v[order] for k, v in fixes.items()}
+    info["fixes"] = len(rows)
+    return fixes, info
 
-    return 0
+
+# ----------------------------------------------------------------------------- timing
+
+def estimate_frame0(run_dir: Path, manifest: dict, pts_ms: np.ndarray, imu_t: np.ndarray) -> dict:
+    """Return frame-0 monotonic time, method, and uncertainty for runs without sensor metadata."""
+    config_ns = libcamera_config_time_ns(run_dir)
+    log_anchor = config_ns + int(LOG_TO_FRAME0_S * 1e9) if config_ns is not None else None
+    end_anchor = int(imu_t[-1] - pts_ms[-1] * 1e6) if camera_stopped_by_sigint(run_dir) else None
+
+    result = {"libcamera_config_mono_ns": config_ns, "log_anchor_mono_ns": log_anchor,
+              "end_anchor_mono_ns": end_anchor}
+    if end_anchor is not None and log_anchor is not None and abs(end_anchor - log_anchor) < END_ANCHOR_AGREEMENT_S * 1e9:
+        result.update(frame0_mono_ns=end_anchor, method="end_of_run_sigint",
+                      uncertainty_ms=END_ANCHOR_UNCERTAINTY_S * 1000)
+    elif log_anchor is not None:
+        result.update(frame0_mono_ns=log_anchor, method="libcamera_log_plus_measured_startup",
+                      uncertainty_ms=LOG_ANCHOR_UNCERTAINTY_S * 1000)
+    elif manifest.get("camera_command_launch_mono_ns"):
+        result.update(frame0_mono_ns=int(manifest["camera_command_launch_mono_ns"]) + int(1.0e9),
+                      method="camera_launch_plus_1s", uncertainty_ms=500.0)
+    else:
+        result.update(frame0_mono_ns=None, method="none", uncertainty_ms=None)
+    return result
+
+
+def frame_times(run_dir: Path, manifest: dict, pts_ms: np.ndarray, imu_t: np.ndarray) -> Tuple[Optional[np.ndarray], dict]:
+    """Monotonic timestamp of every frame plus a description of how it was obtained."""
+    if len(pts_ms) < 2 or np.any(np.diff(pts_ms) <= 0):
+        return None, {"method": "invalid_camera_pts", "frames": int(len(pts_ms))}
+
+    stamps, exposures = load_sensor_timestamps(run_dir)
+    if len(stamps) == len(pts_ms):
+        info = {"method": "sensor_timestamp_per_frame", "frame0_mono_ns": int(stamps[0]), "uncertainty_ms": 1.0,
+                "pts_vs_sensor_max_diff_ms": round(float(np.max(np.abs((stamps - stamps[0]) / 1e6 - pts_ms))), 3),
+                "median_exposure_ms": round(float(np.nanmedian(exposures)) / 1000, 3) if len(exposures) else None}
+        return stamps.astype(np.int64), info
+    if len(stamps) > 0:
+        info = {"method": "sensor_timestamp_frame0_plus_pts", "frame0_mono_ns": int(stamps[0]), "uncertainty_ms": 1.0,
+                "note": f"metadata blocks ({len(stamps)}) != pts lines ({len(pts_ms)})"}
+        return stamps[0] + (pts_ms * 1e6).astype(np.int64), info
+
+    info = estimate_frame0(run_dir, manifest, pts_ms, imu_t)
+    if info["frame0_mono_ns"] is None:
+        return None, info
+    return info["frame0_mono_ns"] + (pts_ms * 1e6).astype(np.int64), info
+
+
+def interpolate_gps(fixes: Dict[str, np.ndarray], t: np.ndarray) -> Dict[str, np.ndarray]:
+    """Linear interpolation between fixes; NaN outside the fixed span or across gaps > GPS_MAX_FIX_GAP_S."""
+    n = len(t)
+    out = {k: np.full(n, np.nan) for k in ("lat", "lon", "speed", "course")}
+    out["valid"] = np.zeros(n, dtype=np.int64)
+    if not fixes or len(fixes["t"]) < 2:
+        return out
+    ft = fixes["t"].astype(np.float64)
+    tf = t.astype(np.float64)
+    right = np.searchsorted(ft, tf, side="right")
+    inside = (right > 0) & (right < len(ft))
+    gap_ok = np.zeros(n, dtype=bool)
+    gap_ok[inside] = (ft[right[inside]] - ft[right[inside] - 1]) <= GPS_MAX_FIX_GAP_S * 1e9
+    valid = inside & gap_ok
+    for key in ("lat", "lon", "speed"):
+        out[key][valid] = np.interp(tf[valid], ft, fixes[key])
+    out["course"][valid] = fixes["course"][right[valid] - 1]  # heading: hold last fix (no wrap-around blending)
+    out["valid"] = valid.astype(np.int64)
+    return out
+
+
+# ----------------------------------------------------------------------------- output
+
+def fmt(value: float, digits: int) -> str:
+    return "" if value is None or not math.isfinite(value) else f"{value:.{digits}f}"
 
 
 def generate_synchronized_dataset(run_dir: Path) -> Optional[Path]:
-    """Generate `synchronized_dataset.csv` fusing Camera, IMU, and GPS.
-    
-    Returns the Path to the generated CSV, or None if essential files are missing.
-    """
+    """Write the v2 synchronized files for one run. Returns the per-frame CSV path (or IMU CSV without camera)."""
     run_dir = Path(run_dir).resolve()
-    if not run_dir.exists() or not run_dir.is_dir():
-        print(f"[!] Error: Directory {run_dir} does not exist.")
+    manifest = load_manifest(run_dir)
+    imu = load_imu(run_dir)
+    if imu is None:
+        print(f"[!] {run_dir.name}: no usable imu.csv; skipped")
+        return None
+    if np.any(np.diff(imu["t"]) <= 0):
+        print(f"[!] {run_dir.name}: IMU timestamps are not monotonic (clock reset / mixed runs); skipped")
         return None
 
-    manifest_path = run_dir / "manifest.json"
-    imu_path = run_dir / "imu.csv"
-    pts_path = run_dir / "camera.pts"
-    video_h264 = run_dir / "camera.h264"
-    video_mp4 = run_dir / "camera.mp4"
-    video_filename = "camera.mp4" if video_mp4.exists() else ("camera.h264" if video_h264.exists() else "video")
+    origin_ns = int(manifest.get("origin_mono_ns", imu["t"][0]))
+    group_delay_ms = float(manifest.get("imu_group_delay_ms", 0.0))
+    imu_t = imu["t"] - int(group_delay_ms * 1e6)  # time the motion actually happened
+    channels = ("ax", "ay", "az", "gx", "gy", "gz")
 
-    manifest = {}
-    if manifest_path.exists():
-        try:
-            manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
-        except Exception:
-            manifest = {}
+    pts_ms = load_pts(run_dir)
+    frames_t, timing = frame_times(run_dir, manifest, pts_ms, imu_t) if len(pts_ms) else (None, {"method": "no_camera"})
+    fixes, gps_info = load_gps_fixes(run_dir)
 
-    origin_ns = manifest.get("origin_mono_ns")
+    video_file = "camera.mp4" if (run_dir / "camera.mp4").exists() else "camera.h264"
+    report = {
+        "generated_utc": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+        "processor": "sync_processor.py v2",
+        "camera_timing": timing,
+        "imu": {
+            "samples": int(len(imu_t)),
+            "duration_s": round(float(imu_t[-1] - imu_t[0]) / 1e9, 3),
+            "mean_period_ms": round(float(np.mean(np.diff(imu_t))) / 1e6, 4),
+            "period_jitter_std_ms": round(float(np.std(np.diff(imu_t))) / 1e6, 4),
+            "max_gap_ms": round(float(np.max(np.diff(imu_t))) / 1e6, 3),
+            "stalls_over_30ms": int(np.sum(np.diff(imu_t) > IMU_MAX_BRACKET_MS * 1e6)),
+            "group_delay_ms_removed": group_delay_ms,
+            "failed_reads_held": int(np.sum(imu["ok"] == 0)),
+        },
+        "gps": gps_info,
+    }
 
-    # Load IMU samples
-    if not imu_path.exists():
-        print(f"[!] IMU file {imu_path.name} not found in {run_dir}")
-        return None
+    # ---- per IMU sample file (104 Hz)
+    gps_at_imu = interpolate_gps(fixes, imu_t)
+    nearest_frame = np.full(len(imu_t), -1, dtype=np.int64)
+    frame_offset_ms = np.full(len(imu_t), np.nan)
+    if frames_t is not None:
+        pos = np.clip(np.searchsorted(frames_t, imu_t), 1, len(frames_t) - 1)
+        left_closer = (imu_t - frames_t[pos - 1]) < (frames_t[pos] - imu_t)
+        idx = np.where(left_closer, pos - 1, pos)
+        offset = (imu_t - frames_t[idx]) / 1e6
+        half_frame_ms = float(np.median(np.diff(frames_t))) / 2e6
+        in_video = (imu_t >= frames_t[0] - half_frame_ms * 1e6) & (imu_t <= frames_t[-1] + half_frame_ms * 1e6)
+        nearest_frame[in_video] = idx[in_video]
+        frame_offset_ms[in_video] = offset[in_video]
 
-    imu_samples = []
-    with imu_path.open("r", encoding="utf-8", errors="ignore") as f:
-        reader = csv.DictReader(f)
-        for row in reader:
+    imu_path = run_dir / OUT_IMU
+    with imu_path.open("w", newline="", encoding="utf-8") as f:
+        w = csv.writer(f)
+        w.writerow(["sample_mono_ns", "motion_mono_ns", "elapsed_s", "utc_time",
+                    "ax_g", "ay_g", "az_g", "gx_deg_s", "gy_deg_s", "gz_deg_s", "imu_read_ok",
+                    "gps_latitude", "gps_longitude", "gps_speed_kmh", "gps_course_deg", "gps_valid",
+                    "camera_frame_idx", "camera_video_time_s", "camera_frame_offset_ms"])
+        for i in range(len(imu_t)):
+            frame = int(nearest_frame[i])
+            w.writerow([int(imu["t"][i]), int(imu_t[i]), f"{(imu_t[i] - origin_ns) / 1e9:.6f}", imu["utc"][i],
+                        *(f"{imu[c][i]:.5f}" if c[0] == "a" else f"{imu[c][i]:.3f}" for c in channels),
+                        int(imu["ok"][i]),
+                        fmt(gps_at_imu["lat"][i], 7), fmt(gps_at_imu["lon"][i], 7),
+                        fmt(gps_at_imu["speed"][i], 3), fmt(gps_at_imu["course"][i], 1), int(gps_at_imu["valid"][i]),
+                        frame, f"{pts_ms[frame] / 1000:.3f}" if frame >= 0 else "",
+                        fmt(frame_offset_ms[i], 3)])
+
+    out_path = imu_path
+    if frames_t is not None:
+        # ---- per camera frame file (30 FPS): IMU linearly interpolated at the exact frame time
+        interp = {c: np.interp(frames_t.astype(np.float64), imu_t.astype(np.float64), imu[c]) for c in channels}
+        pos = np.clip(np.searchsorted(imu_t, frames_t), 1, len(imu_t) - 1)
+        nearest_ms = np.minimum(np.abs(frames_t - imu_t[pos - 1]), np.abs(imu_t[pos] - frames_t)) / 1e6
+        bracket_ms = (imu_t[pos] - imu_t[pos - 1]) / 1e6
+        covered = (frames_t >= imu_t[0]) & (frames_t <= imu_t[-1]) & (bracket_ms <= IMU_MAX_BRACKET_MS)
+        gps_at_frames = interpolate_gps(fixes, frames_t)
+        window_lo = np.searchsorted(imu_t, np.concatenate(([frames_t[0] - int(np.median(np.diff(frames_t)))], frames_t[:-1])), side="right")
+        window_hi = np.searchsorted(imu_t, frames_t, side="right")
+
+        out_path = run_dir / OUT_FRAMES
+        with out_path.open("w", newline="", encoding="utf-8") as f:
+            w = csv.writer(f)
+            w.writerow(["frame_index", "frame_pts_ms", "video_time_s", "frame_mono_ns", "elapsed_s", "video_file",
+                        "imu_covered", "ax_g", "ay_g", "az_g", "accel_magnitude_g",
+                        "gx_deg_s", "gy_deg_s", "gz_deg_s", "gyro_magnitude_deg_s",
+                        "ax_window_mean", "ay_window_mean", "az_window_mean", "accel_window_p2p_g",
+                        "gx_window_mean", "gy_window_mean", "gz_window_mean",
+                        "gps_latitude", "gps_longitude", "gps_speed_kmh", "gps_course_deg", "gps_valid",
+                        "nearest_imu_sample_ms", "imu_bracket_ms"])
+            for k in range(len(frames_t)):
+                base = [k, f"{pts_ms[k]:.3f}", f"{pts_ms[k] / 1000:.3f}", int(frames_t[k]),
+                        f"{(frames_t[k] - origin_ns) / 1e9:.6f}", video_file, int(covered[k])]
+                if covered[k]:
+                    a = [interp[c][k] for c in ("ax", "ay", "az")]
+                    g = [interp[c][k] for c in ("gx", "gy", "gz")]
+                    lo, hi = window_lo[k], max(window_hi[k], window_lo[k] + 1)
+                    win = {c: imu[c][lo:hi] for c in channels}
+                    mags = np.sqrt(win["ax"] ** 2 + win["ay"] ** 2 + win["az"] ** 2)
+                    imu_cols = [*(f"{v:.5f}" for v in a), f"{math.sqrt(sum(v * v for v in a)):.4f}",
+                                *(f"{v:.3f}" for v in g), f"{math.sqrt(sum(v * v for v in g)):.3f}",
+                                *(f"{np.mean(win[c]):.5f}" for c in ("ax", "ay", "az")),
+                                f"{float(np.ptp(mags)):.4f}",
+                                *(f"{np.mean(win[c]):.3f}" for c in ("gx", "gy", "gz")),
+                                ]
+                    nearest_cols = [f"{nearest_ms[k]:.3f}", f"{bracket_ms[k]:.3f}"]
+                else:
+                    imu_cols = [""] * 15
+                    nearest_cols = ["", ""]
+                gps_cols = [fmt(gps_at_frames["lat"][k], 7), fmt(gps_at_frames["lon"][k], 7),
+                            fmt(gps_at_frames["speed"][k], 3), fmt(gps_at_frames["course"][k], 1),
+                            int(gps_at_frames["valid"][k])]
+                w.writerow(base + imu_cols + gps_cols + nearest_cols)
+
+        frame_gaps = np.diff(pts_ms)
+        nominal = float(np.median(frame_gaps))
+        report["camera"] = {
+            "frames": int(len(frames_t)),
+            "video_span_s": round(float(pts_ms[-1]) / 1000, 3),
+            "dropped_frames": int(np.sum(np.round(frame_gaps / nominal) - 1)),
+            "frames_without_imu": int(np.sum(~covered)),
+            "imu_max_bracket_ms": round(float(np.max(bracket_ms[covered])), 3) if covered.any() else None,
+        }
+        if manifest.get("sync_cue_mono_ns"):
+            report["sync_cue_video_time_s"] = round((int(manifest["sync_cue_mono_ns"]) - int(frames_t[0])) / 1e9, 3)
+
+        # Compare with the anchor used by the old processor (stored in manifest.json).
+        old = manifest.get("camera_first_frame_mono_ns")
+        if old:
+            report["old_pipeline"] = {
+                "old_frame0_mono_ns": int(old),
+                "old_minus_new_frame0_s": round((int(old) - int(frames_t[0])) / 1e9, 3),
+                "old_reported_max_error_ms": manifest.get("sync_max_error_ms"),
+            }
+
+    # Overall camera<->IMU error bound: frame anchor + IMU timestamping (+-0.5 ms) + interpolation (~0)
+    if frames_t is not None and timing.get("uncertainty_ms") is not None:
+        report["estimated_max_camera_imu_error_ms"] = round(timing["uncertainty_ms"] + 0.5, 2)
+    (run_dir / OUT_REPORT).write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
+
+    print(f"[+] {run_dir.name}: {timing.get('method')} | frames={len(frames_t) if frames_t is not None else 0} "
+          f"| est. max cam-IMU error {report.get('estimated_max_camera_imu_error_ms', '-')} ms"
+          + (f" | old anchor off by {report['old_pipeline']['old_minus_new_frame0_s']:+.3f} s" if "old_pipeline" in report else ""))
+    return out_path
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description="Generate v2 synchronized datasets")
+    parser.add_argument("target", nargs="?", type=Path, help="Run directory (or runs folder with --all)")
+    parser.add_argument("--all", action="store_true", help="Process every run_* folder inside target")
+    args = parser.parse_args()
+
+    if args.all:
+        runs = sorted((args.target or Path("runs")).glob("run_*"))
+        for run in runs:
             try:
-                s_ns = int(row["sample_mono_ns"])
-                imu_samples.append({
-                    "sample_mono_ns": s_ns,
-                    "elapsed_ns": int(row.get("elapsed_ns", s_ns - (origin_ns or s_ns))),
-                    "utc_time": row.get("utc_time", ""),
-                    "ax_g": float(row["ax_g"]),
-                    "ay_g": float(row["ay_g"]),
-                    "az_g": float(row["az_g"]),
-                    "gx_deg_s": float(row["gx_deg_s"]),
-                    "gy_deg_s": float(row["gy_deg_s"]),
-                    "gz_deg_s": float(row["gz_deg_s"]),
-                    "gps_latitude": row.get("gps_latitude", ""),
-                    "gps_longitude": row.get("gps_longitude", ""),
-                    "gps_altitude_m": row.get("gps_altitude_m", ""),
-                    "gps_speed_kmh": float(row.get("gps_speed_kmh", 0.0) or 0.0),
-                    "gps_speed_knots": float(row.get("gps_speed_knots", 0.0) or 0.0),
-                    "gps_course_deg": float(row.get("gps_course_deg", 0.0) or 0.0),
-                    "gps_status": row.get("gps_status", "NO_FIX"),
-                    "gps_sats_tracked": int(row.get("gps_sats_tracked", 0) or 0),
-                    "gps_hdop": row.get("gps_hdop", ""),
-                    "gps_fix_age_ms": row.get("gps_fix_age_ms", ""),
-                })
-            except (KeyError, ValueError):
-                continue
-
-    if not imu_samples:
-        print(f"[!] No valid IMU samples found in {imu_path}")
-        return None
-
-    if origin_ns is None:
-        origin_ns = imu_samples[0]["sample_mono_ns"]
-
-    # Load Camera PTS
-    pts_ms_list = []
-    if pts_path.exists() and pts_path.stat().st_size > 0:
-        for line in pts_path.read_text(encoding="utf-8", errors="ignore").splitlines():
-            line = line.strip()
-            if line and not line.startswith("#"):
-                try:
-                    pts_ms_list.append(float(line))
-                except ValueError:
-                    pass
-
-    has_camera = len(pts_ms_list) > 0
-    frame0_mono_ns = 0
-    if has_camera:
-        frame0_mono_ns = determine_frame0_monotonic_ns(run_dir, manifest, pts_ms_list, imu_samples)
-
-    # -------------------------------------------------------------------------
-    # 1. Build the Master Camera-Frame-Synchronized Dataset (30 FPS)
-    # -------------------------------------------------------------------------
-    out_csv_path = run_dir / "synchronized_dataset.csv"
-    fieldnames = [
-        "frame_index",
-        "frame_pts_ms",
-        "timestamp_mono_ns",
-        "elapsed_s",
-        "utc_time",
-        "video_file",
-        # Instantaneous Calibrated IMU at Frame Center
-        "ax_g", "ay_g", "az_g", "accel_magnitude_g",
-        "gx_deg_s", "gy_deg_s", "gz_deg_s", "gyro_magnitude_deg_s",
-        # Window Aggregation (over ~33.3ms inter-frame period for AI feature extraction)
-        "ax_window_mean", "ay_window_mean", "az_window_mean",
-        "accel_window_p2p_g",
-        "gx_window_mean", "gy_window_mean", "gz_window_mean",
-        # Fused GPS Telemetry
-        "gps_latitude", "gps_longitude", "gps_altitude_m",
-        "gps_speed_kmh", "gps_course_deg", "gps_status", "gps_sats_tracked", "gps_fix_age_ms",
-        # Synchronization Quality Metric
-        "sync_error_ms",
-    ]
-
-    imu_times = [s["sample_mono_ns"] for s in imu_samples]
-    total_frames = len(pts_ms_list) if has_camera else 0
-
-    sync_errors = []
-    with out_csv_path.open("w", newline="", encoding="utf-8") as out_f:
-        writer = csv.DictWriter(out_f, fieldnames=fieldnames)
-        writer.writeheader()
-
-        if has_camera:
-            import bisect
-            for idx, pts_ms in enumerate(pts_ms_list):
-                frame_mono_ns = frame0_mono_ns + int(pts_ms * 1_000_000)
-                elapsed_s = (frame_mono_ns - origin_ns) / 1_000_000_000.0
-
-                # Find nearest IMU sample via binary search
-                pos = bisect.bisect_left(imu_times, frame_mono_ns)
-                best_idx = 0
-                if pos == 0:
-                    best_idx = 0
-                elif pos >= len(imu_times):
-                    best_idx = len(imu_times) - 1
-                else:
-                    d_left = abs(imu_times[pos - 1] - frame_mono_ns)
-                    d_right = abs(imu_times[pos] - frame_mono_ns)
-                    best_idx = (pos - 1) if d_left < d_right else pos
-
-                closest_imu = imu_samples[best_idx]
-                err_ms = abs(closest_imu["sample_mono_ns"] - frame_mono_ns) / 1_000_000.0
-                sync_errors.append(err_ms)
-
-                # Compute window aggregation for this frame (interval from previous frame to this frame)
-                prev_pts = pts_ms_list[idx - 1] if idx > 0 else (pts_ms - 33.33)
-                w_start_ns = frame0_mono_ns + int(prev_pts * 1_000_000)
-                w_end_ns = frame_mono_ns
-
-                # Collect IMU samples within this window
-                w_left = bisect.bisect_left(imu_times, w_start_ns)
-                w_right = bisect.bisect_right(imu_times, w_end_ns)
-                window_slice = imu_samples[w_left:w_right]
-                if not window_slice:
-                    window_slice = [closest_imu]
-
-                ax_win = [s["ax_g"] for s in window_slice]
-                ay_win = [s["ay_g"] for s in window_slice]
-                az_win = [s["az_g"] for s in window_slice]
-                gx_win = [s["gx_deg_s"] for s in window_slice]
-                gy_win = [s["gy_deg_s"] for s in window_slice]
-                gz_win = [s["gz_deg_s"] for s in window_slice]
-
-                ax_mean = sum(ax_win) / len(ax_win)
-                ay_mean = sum(ay_win) / len(ay_win)
-                az_mean = sum(az_win) / len(az_win)
-                gx_mean = sum(gx_win) / len(gx_win)
-                gy_mean = sum(gy_win) / len(gy_win)
-                gz_mean = sum(gz_win) / len(gz_win)
-
-                accel_mags = [math.sqrt(x*x + y*y + z*z) for x, y, z in zip(ax_win, ay_win, az_win)]
-                p2p_g = (max(accel_mags) - min(accel_mags)) if accel_mags else 0.0
-
-                ax_inst = closest_imu["ax_g"]
-                ay_inst = closest_imu["ay_g"]
-                az_inst = closest_imu["az_g"]
-                gx_inst = closest_imu["gx_deg_s"]
-                gy_inst = closest_imu["gy_deg_s"]
-                gz_inst = closest_imu["gz_deg_s"]
-                accel_mag = math.sqrt(ax_inst**2 + ay_inst**2 + az_inst**2)
-                gyro_mag = math.sqrt(gx_inst**2 + gy_inst**2 + gz_inst**2)
-
-                writer.writerow({
-                    "frame_index": idx,
-                    "frame_pts_ms": f"{pts_ms:.3f}",
-                    "timestamp_mono_ns": frame_mono_ns,
-                    "elapsed_s": f"{elapsed_s:.3f}",
-                    "utc_time": closest_imu["utc_time"],
-                    "video_file": video_filename,
-                    "ax_g": f"{ax_inst:.5f}",
-                    "ay_g": f"{ay_inst:.5f}",
-                    "az_g": f"{az_inst:.5f}",
-                    "accel_magnitude_g": f"{accel_mag:.4f}",
-                    "gx_deg_s": f"{gx_inst:.3f}",
-                    "gy_deg_s": f"{gy_inst:.3f}",
-                    "gz_deg_s": f"{gz_inst:.3f}",
-                    "gyro_magnitude_deg_s": f"{gyro_mag:.3f}",
-                    "ax_window_mean": f"{ax_mean:.5f}",
-                    "ay_window_mean": f"{ay_mean:.5f}",
-                    "az_window_mean": f"{az_mean:.5f}",
-                    "accel_window_p2p_g": f"{p2p_g:.4f}",
-                    "gx_window_mean": f"{gx_mean:.3f}",
-                    "gy_window_mean": f"{gy_mean:.3f}",
-                    "gz_window_mean": f"{gz_mean:.3f}",
-                    "gps_latitude": closest_imu["gps_latitude"],
-                    "gps_longitude": closest_imu["gps_longitude"],
-                    "gps_altitude_m": closest_imu["gps_altitude_m"],
-                    "gps_speed_kmh": f"{closest_imu['gps_speed_kmh']:.2f}",
-                    "gps_course_deg": f"{closest_imu['gps_course_deg']:.1f}",
-                    "gps_status": closest_imu["gps_status"],
-                    "gps_sats_tracked": closest_imu["gps_sats_tracked"],
-                    "gps_fix_age_ms": closest_imu["gps_fix_age_ms"],
-                    "sync_error_ms": f"{err_ms:.3f}",
-                })
-        else:
-            # Fallback if run was recorded without camera: map IMU samples
-            for s in imu_samples:
-                elapsed_s = s["elapsed_ns"] / 1_000_000_000.0
-                ax = s["ax_g"]
-                ay = s["ay_g"]
-                az = s["az_g"]
-                gx = s["gx_deg_s"]
-                gy = s["gy_deg_s"]
-                gz = s["gz_deg_s"]
-                writer.writerow({
-                    "frame_index": -1,
-                    "frame_pts_ms": "",
-                    "timestamp_mono_ns": s["sample_mono_ns"],
-                    "elapsed_s": f"{elapsed_s:.3f}",
-                    "utc_time": s["utc_time"],
-                    "video_file": "NONE",
-                    "ax_g": f"{ax:.5f}",
-                    "ay_g": f"{ay:.5f}",
-                    "az_g": f"{az:.5f}",
-                    "accel_magnitude_g": f"{math.sqrt(ax*ax+ay*ay+az*az):.4f}",
-                    "gx_deg_s": f"{gx:.3f}",
-                    "gy_deg_s": f"{gy:.3f}",
-                    "gz_deg_s": f"{gz:.3f}",
-                    "gyro_magnitude_deg_s": f"{math.sqrt(gx*gx+gy*gy+gz*gz):.3f}",
-                    "ax_window_mean": f"{ax:.5f}",
-                    "ay_window_mean": f"{ay:.5f}",
-                    "az_window_mean": f"{az:.5f}",
-                    "accel_window_p2p_g": "0.0000",
-                    "gx_window_mean": f"{gx:.3f}",
-                    "gy_window_mean": f"{gy:.3f}",
-                    "gz_window_mean": f"{gz:.3f}",
-                    "gps_latitude": s["gps_latitude"],
-                    "gps_longitude": s["gps_longitude"],
-                    "gps_altitude_m": s["gps_altitude_m"],
-                    "gps_speed_kmh": f"{s['gps_speed_kmh']:.2f}",
-                    "gps_course_deg": f"{s['gps_course_deg']:.1f}",
-                    "gps_status": s["gps_status"],
-                    "gps_sats_tracked": s["gps_sats_tracked"],
-                    "gps_fix_age_ms": s["gps_fix_age_ms"],
-                    "sync_error_ms": "0.000",
-                })
-
-    # -------------------------------------------------------------------------
-    # 2. Enrich `imu.csv` with Camera Frame Alignment Columns (104 Hz)
-    # -------------------------------------------------------------------------
-    if has_camera:
-        enriched_imu_path = run_dir / "imu_camera_synced.csv"
-        imu_fieldnames = list(imu_samples[0].keys()) + [
-            "camera_frame_idx", "camera_pts_ms", "camera_sync_delta_ms"
-        ]
-
-        cam_mono_times = [frame0_mono_ns + int(pts * 1_000_000) for pts in pts_ms_list]
-
-        import bisect
-        with enriched_imu_path.open("w", newline="", encoding="utf-8") as ef:
-            writer = csv.DictWriter(ef, fieldnames=imu_fieldnames)
-            writer.writeheader()
-            for s in imu_samples:
-                s_ns = s["sample_mono_ns"]
-                if s_ns < cam_mono_times[0]:
-                    # Pre-roll before first camera frame
-                    delta = (cam_mono_times[0] - s_ns) / 1_000_000.0
-                    row = dict(s)
-                    row["camera_frame_idx"] = -1
-                    row["camera_pts_ms"] = ""
-                    row["camera_sync_delta_ms"] = f"-{delta:.1f}"
-                else:
-                    pos = bisect.bisect_left(cam_mono_times, s_ns)
-                    if pos >= len(cam_mono_times):
-                        c_idx = len(cam_mono_times) - 1
-                    elif pos == 0:
-                        c_idx = 0
-                    else:
-                        d0 = abs(cam_mono_times[pos - 1] - s_ns)
-                        d1 = abs(cam_mono_times[pos] - s_ns)
-                        c_idx = (pos - 1) if d0 < d1 else pos
-                    delta = abs(cam_mono_times[c_idx] - s_ns) / 1_000_000.0
-                    row = dict(s)
-                    row["camera_frame_idx"] = c_idx
-                    row["camera_pts_ms"] = f"{pts_ms_list[c_idx]:.3f}"
-                    row["camera_sync_delta_ms"] = f"{delta:.2f}"
-                writer.writerow(row)
-
-    # -------------------------------------------------------------------------
-    # 3. Update Manifest with Synchronization Statistics
-    # -------------------------------------------------------------------------
-    if manifest_path.exists():
-        try:
-            mean_err = sum(sync_errors) / len(sync_errors) if sync_errors else 0.0
-            max_err = max(sync_errors) if sync_errors else 0.0
-            manifest["camera_first_frame_mono_ns"] = frame0_mono_ns
-            manifest["camera_total_frames"] = total_frames
-            manifest["synchronized_dataset_csv"] = "synchronized_dataset.csv"
-            manifest["sync_mean_error_ms"] = round(mean_err, 3)
-            manifest["sync_max_error_ms"] = round(max_err, 3)
-            manifest_path.write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
-        except Exception:
-            pass
-
-    mean_err = sum(sync_errors) / len(sync_errors) if sync_errors else 0.0
-    max_err = max(sync_errors) if sync_errors else 0.0
-    print(f"[+] Synchronized dataset generated: {out_csv_path.name}")
-    print(f"    - Total Rows (Frames): {total_frames}")
-    print(f"    - Mean Sync Error    : ±{mean_err:.2f} ms")
-    print(f"    - Worst-case Error   : ±{max_err:.2f} ms (sub-sample precision)")
-    return out_csv_path
+                generate_synchronized_dataset(run)
+            except Exception as error:
+                print(f"[!] {run.name}: failed ({error})")
+        return 0
+    target = args.target
+    if target is None:
+        runs = sorted(Path("runs").glob("run_*"))
+        if not runs:
+            parser.print_usage()
+            return 1
+        target = runs[-1]
+        print(f"[*] No run directory provided. Processing latest: {target}")
+    return 0 if generate_synchronized_dataset(target) else 1
 
 
 if __name__ == "__main__":
-    target = Path(sys.argv[1]) if len(sys.argv) > 1 else None
-    if not target:
-        runs = sorted(Path("runs").glob("run_*"))
-        if runs:
-            target = runs[-1]
-            print(f"[*] No run directory provided. Processing latest: {target}")
-        else:
-            print("Usage: python3 sync_processor.py <runs/run_directory>")
-            sys.exit(1)
-    generate_synchronized_dataset(target)
+    sys.exit(main())

@@ -1,0 +1,41 @@
+{
+  "generated_utc": "2026-10-12T09:44:54+00:00",
+  "processor": "sync_processor.py v2",
+  "camera_timing": {
+    "libcamera_config_mono_ns": 500885678161,
+    "log_anchor_mono_ns": 501655678161,
+    "end_anchor_mono_ns": 501751009390,
+    "frame0_mono_ns": 501751009390,
+    "method": "end_of_run_sigint",
+    "uncertainty_ms": 100.0
+  },
+  "imu": {
+    "samples": 368,
+    "duration_s": 3.523,
+    "mean_period_ms": 9.5994,
+    "period_jitter_std_ms": 0.3102,
+    "max_gap_ms": 10.308,
+    "stalls_over_30ms": 0,
+    "group_delay_ms_removed": 0.0,
+    "failed_reads_held": 0
+  },
+  "gps": {
+    "fixes": 0,
+    "latency_source": null,
+    "latency_median_ms": null
+  },
+  "camera": {
+    "frames": 68,
+    "video_span_s": 2.232,
+    "dropped_frames": 0,
+    "frames_without_imu": 0,
+    "imu_max_bracket_ms": 9.669
+  },
+  "sync_cue_video_time_s": 8.703,
+  "old_pipeline": {
+    "old_frame0_mono_ns": 500951678160,
+    "old_minus_new_frame0_s": -0.799,
+    "old_reported_max_error_ms": 4.777
+  },
+  "estimated_max_camera_imu_error_ms": 100.5
+}

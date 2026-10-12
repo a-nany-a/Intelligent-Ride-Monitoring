@@ -1,0 +1,23 @@
+{
+  "generated_utc": "2026-10-12T09:44:55+00:00",
+  "processor": "sync_processor.py v2",
+  "camera_timing": {
+    "method": "invalid_camera_pts",
+    "frames": 10351
+  },
+  "imu": {
+    "samples": 36415,
+    "duration_s": 351.378,
+    "mean_period_ms": 9.6495,
+    "period_jitter_std_ms": 3.4853,
+    "max_gap_ms": 528.423,
+    "stalls_over_30ms": 4,
+    "group_delay_ms_removed": 0.0,
+    "failed_reads_held": 0
+  },
+  "gps": {
+    "fixes": 354,
+    "latency_source": "measured_per_fix (arrival_utc - nmea_utc)",
+    "latency_median_ms": 168.2
+  }
+}
