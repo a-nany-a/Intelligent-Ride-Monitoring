@@ -59,7 +59,7 @@ def write_json_atomically(path: Path, payload: dict) -> None:
 def build_imu(args):
     """Create the IMU with calibration loaded from the JSON file produced on this sensor."""
     calibration, calibration_path = load_calibration(args.imu_calibration)
-    if calibration_path is None:
+    if calibration_path is None and args.show_calibration_status:
         print(f"[!] No IMU calibration file at {args.imu_calibration}. Accelerometer is UNCALIBRATED.")
         print("    Run: python3 Code/Testing/imu_calibrate.py (six-position calibration)")
     imu = Imu(accel_range_g=args.accel_range, gyro_range_dps=args.gyro_range,
@@ -139,6 +139,8 @@ def parse_args():
                         help=f"Gyroscope full scale in deg/s (default: {DEFAULT_GYRO_RANGE_DPS})")
     parser.add_argument("--dlpf", type=int, default=DEFAULT_DLPF_CFG, choices=sorted(GYRO_DLPF),
                         help=f"IMU digital low-pass filter setting (default: {DEFAULT_DLPF_CFG} = ~41 Hz)")
+    parser.add_argument("--show-calibration-status", action="store_true",
+                        help="Print IMU calibration status on screen (always recorded in manifest.json)")
     parser.add_argument("--still-seconds", type=float, default=3.0,
                         help="Seconds to hold the vehicle still at start for gyro bias + mount orientation (0 disables)")
     parser.add_argument("--preflight", action="store_true", help="Verify sensor connectivity and exit")
@@ -157,7 +159,8 @@ def run_preflight(args):
         imu, calibration, calibration_path = build_imu(args)
         sample = imu.read()
         print(f"    [+] IMU OK! {imu.config_summary()}")
-        print(f"        Calibration: {calibration.method} ({calibration_path or 'missing'})")
+        if args.show_calibration_status:
+            print(f"        Calibration: {calibration.method} ({calibration_path or 'missing'})")
         print(f"        Accel=({sample[0]:+.3f}, {sample[1]:+.3f}, {sample[2]:+.3f})g")
         imu.close()
     except Exception as e:
@@ -265,7 +268,8 @@ def main():
         # 1. Initialize IMU
         imu, imu_calibration, imu_calibration_path = build_imu(args)
         print(f"[*] IMU initialized: {imu.config_summary()}")
-        print(f"    Calibration: {imu_calibration.method} ({imu_calibration_path or 'missing'})")
+        if args.show_calibration_status:
+            print(f"    Calibration: {imu_calibration.method} ({imu_calibration_path or 'missing'})")
 
         # Per-run gyro bias (drifts with temperature) and mounting orientation (gravity vector).
         runtime_bias = None
