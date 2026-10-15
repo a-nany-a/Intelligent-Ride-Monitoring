@@ -25,6 +25,22 @@ How each stream gets a monotonic timestamp:
   GPS    : NMEA arrival time minus the measured receiver->Pi latency (arrival UTC - fix UTC),
            then linearly interpolated between 1 Hz fixes.
 
+Vehicle axes (the IMU is remounted every day, so its angle differs run to run):
+  The sensor's axes are rotated onto the scooter's axes separately for EVERY run:
+    up      : mean acceleration while riding. A two-wheeler leans into turns and its speeding up and
+              braking cancel out, so over a ride the mean points along the scooter's upright axis.
+              (A still capture is NOT used when riding data exists: parked on a side stand the
+              scooter leans ~10-15 deg, which would tilt every column.) Short runs fall back to the
+              start-of-run still capture (manifest.json), then to stationary moments.
+    forward : a two-wheeler leans into turns, so its smoothed (1 s) horizontal acceleration is almost
+              entirely along its length: the main axis of that acceleration while moving is the
+              forward/backward line. Which end is forward comes from matching it to GPS speed changes
+              (the receiver's speed lags ~1 s, so the best lag up to 2 s is used).
+  Columns (ISO 8855: x forward, y left, z up): acc_fwd_g, acc_lat_g (+ = left), acc_up_g
+  (gravity removed, 0 at rest), gyro_roll_dps, gyro_pitch_dps, gyro_yaw_dps (+ = turning left),
+  and lean_est_deg = atan(speed * yaw rate / g) (+ = leaning left). If the forward direction
+  cannot be found (no GPS / too little speeding up and braking), only the up/yaw/lean columns are filled.
+
 Usage:
   python3 Code/DataCollector/sync_processor.py runs/run_<timestamp>   # one run
   python3 Code/DataCollector/sync_processor.py --all runs             # every run
@@ -59,6 +75,14 @@ END_ANCHOR_UNCERTAINTY_S = 0.10
 # Median receiver->Pi latency measured on runs where the Pi clock was NTP-synced (0.10-0.26 s).
 GPS_DEFAULT_LATENCY_S = 0.15
 GPS_MAX_FIX_GAP_S = 2.5
+# Vehicle-axes estimate: moving = GPS speed above this; the forward axis needs enough riding, a clear
+# main acceleration axis (variance ratio), and a GPS speed-change correlation to tell front from back.
+VF_MOVING_KMH = 5.0
+VF_MIN_MOVING_S = 30.0
+VF_MIN_ANISOTROPY = 2.0
+VF_MIN_SIGN_INTERVALS = 20
+VF_MIN_SIGN_CORRELATION = 0.25
+STANDARD_GRAVITY = 9.80665
 # Frames falling inside an IMU logging stall (gap > 3 sample periods) get no interpolated IMU values.
 IMU_MAX_BRACKET_MS = 30.0
 
@@ -362,6 +386,126 @@ def interpolate_gps(fixes: Dict[str, np.ndarray], t: np.ndarray) -> Dict[str, np
     return out
 
 
+# ----------------------------------------------------------------------------- vehicle axes
+
+def _unit(v: np.ndarray) -> np.ndarray:
+    return v / np.linalg.norm(v)
+
+
+def estimate_vehicle_frame(imu: Dict[str, np.ndarray], imu_t: np.ndarray, fixes: Dict[str, np.ndarray],
+                           manifest: dict) -> dict:
+    """Up / forward / left unit vectors in sensor coordinates for this run (forward may be None)."""
+    acc = np.column_stack([imu["ax"], imu["ay"], imu["az"]])
+    gyro = np.column_stack([imu["gx"], imu["gy"], imu["gz"]])
+    info: dict = {}
+
+    speed = interpolate_gps(fixes, imu_t)["speed"]
+    moving = speed > VF_MOVING_KMH
+    moving_s = float(np.sum(moving)) / 104.0
+    info["moving_seconds"] = round(moving_s, 1)
+
+    runtime = (manifest.get("imu_calibration") or {}).get("runtime") or {}
+    still_gravity = (np.asarray(runtime["gravity_vector_g"], dtype=np.float64)
+                     if runtime.get("is_still") and runtime.get("gravity_vector_g") else None)
+    if moving_s >= VF_MIN_MOVING_S:
+        gravity = acc[moving].mean(axis=0)
+        info["up_source"] = "mean_acceleration_while_riding"
+        if still_gravity is not None:
+            # How far the start-of-run pose (e.g. side stand) was from upright riding.
+            info["start_pose_vs_riding_deg"] = round(math.degrees(math.acos(np.clip(
+                _unit(still_gravity) @ _unit(gravity), -1, 1))), 1)
+    elif still_gravity is not None:
+        gravity = still_gravity
+        info["up_source"] = "start_of_run_still_capture"
+    else:
+        still = (np.linalg.norm(gyro, axis=1) < 3.0) & ~(speed > 1.0)  # NaN speed (no GPS) counts as unknown
+        if np.sum(still) >= 300:
+            gravity = acc[still].mean(axis=0)
+            info["up_source"] = f"stationary_samples_in_run ({int(np.sum(still))})"
+        else:
+            gravity = acc.mean(axis=0)
+            info["up_source"] = "whole_run_mean (rough)"
+    up = _unit(gravity)
+    info["gravity_norm_g"] = round(float(np.linalg.norm(gravity)), 4)
+    info["mount_tilt_from_sensor_z_deg"] = round(math.degrees(math.acos(np.clip(up[2], -1, 1))), 2)
+
+    # Orthonormal horizontal basis.
+    helper = np.eye(3)[int(np.argmin(np.abs(up)))]
+    h1 = _unit(np.cross(up, helper))
+    h2 = np.cross(up, h1)
+
+    forward = None
+    if moving_s < VF_MIN_MOVING_S:
+        info["forward_rejected"] = (f"only {moving_s:.0f} s above {VF_MOVING_KMH:g} km/h with a GPS fix "
+                                    f"(need {VF_MIN_MOVING_S:g} s)")
+    else:
+        # Main axis of the 1 s-smoothed horizontal acceleration while moving.
+        kernel = np.ones(104) / 104
+        x1, x2 = np.convolve(acc @ h1, kernel, "same"), np.convolve(acc @ h2, kernel, "same")
+        horizontal = np.column_stack([x1[moving], x2[moving]])
+        eigval, eigvec = np.linalg.eigh(np.cov((horizontal - horizontal.mean(axis=0)).T))
+        anisotropy = float(eigval[1] / max(eigval[0], 1e-12))
+        axis = _unit(eigvec[0, 1] * h1 + eigvec[1, 1] * h2)
+        info["forward_anisotropy"] = round(anisotropy, 2)
+
+        # Sign: correlate acceleration along the axis with GPS dv/dt over 2-fix windows, best lag 0-2 s.
+        ft, fv = fixes["t"], fixes["speed"] / 3.6
+        best = (0.0, 0.0, 0)
+        for lag_s in np.arange(0.0, 2.01, 0.25):
+            along, gps_acc = [], []
+            for i in range(len(ft) - 2):
+                dt = (ft[i + 2] - ft[i]) / 1e9
+                if not 1.0 <= dt <= 3.0 or max(fv[i], fv[i + 2]) < 1.0:
+                    continue
+                lo, hi = np.searchsorted(imu_t, [ft[i] - lag_s * 1e9, ft[i + 2] - lag_s * 1e9])
+                if hi - lo < 0.7 * dt * 100:
+                    continue
+                along.append(acc[lo:hi].mean(axis=0) @ axis)
+                gps_acc.append((fv[i + 2] - fv[i]) / dt / STANDARD_GRAVITY)
+            if len(along) >= VF_MIN_SIGN_INTERVALS and np.std(gps_acc) > 0:
+                r = float(np.corrcoef(along, gps_acc)[0, 1])
+                if abs(r) > abs(best[1]):
+                    best = (float(lag_s), r, len(along))
+        info.update(forward_sign_correlation=round(abs(best[1]), 3), gps_lag_s=best[0], gps_windows_used=best[2])
+        if anisotropy < VF_MIN_ANISOTROPY:
+            info["forward_rejected"] = (f"no clear main acceleration axis (ratio {anisotropy:.1f} < "
+                                        f"{VF_MIN_ANISOTROPY:g}); ride with more speeding up / braking")
+        elif abs(best[1]) < VF_MIN_SIGN_CORRELATION:
+            info["forward_rejected"] = (f"forward/backward line found but GPS could not tell front from back "
+                                        f"(correlation {abs(best[1]):.2f} < {VF_MIN_SIGN_CORRELATION})")
+        else:
+            forward = axis if best[1] > 0 else -axis
+
+    info["method"] = "full (up + forward)" if forward is not None else "up only"
+    info["up_in_sensor_axes"] = [round(float(v), 4) for v in up]
+    info["forward_in_sensor_axes"] = [round(float(v), 4) for v in forward] if forward is not None else None
+    return {"up": up, "forward": forward, "left": np.cross(up, forward) if forward is not None else None,
+            "gravity_norm": float(np.linalg.norm(gravity)), "info": info}
+
+
+def vehicle_columns(frame: dict, acc: np.ndarray, gyro: np.ndarray, speed_kmh: np.ndarray) -> Dict[str, np.ndarray]:
+    """Rotate sensor-axis accel (g) and gyro (deg/s), shape (n, 3), onto the vehicle axes."""
+    n = len(acc)
+    nan = np.full(n, np.nan)
+    up, fwd, left = frame["up"], frame["forward"], frame["left"]
+    yaw = gyro @ up
+    lean = np.degrees(np.arctan(speed_kmh / 3.6 * np.radians(yaw) / STANDARD_GRAVITY))  # NaN without GPS
+    return {
+        "acc_fwd_g": acc @ fwd if fwd is not None else nan,
+        "acc_lat_g": acc @ left if left is not None else nan,
+        "acc_up_g": acc @ up - frame["gravity_norm"],
+        "gyro_roll_dps": gyro @ fwd if fwd is not None else nan,
+        "gyro_pitch_dps": gyro @ left if left is not None else nan,
+        "gyro_yaw_dps": yaw,
+        "lean_est_deg": lean,
+    }
+
+
+VEHICLE_COLUMNS = ["acc_fwd_g", "acc_lat_g", "acc_up_g", "gyro_roll_dps", "gyro_pitch_dps", "gyro_yaw_dps",
+                   "lean_est_deg"]
+VEHICLE_DIGITS = [5, 5, 5, 3, 3, 3, 2]
+
+
 # ----------------------------------------------------------------------------- output
 
 def fmt(value: float, digits: int) -> str:
@@ -411,8 +555,14 @@ def generate_synchronized_dataset(run_dir: Path) -> Optional[Path]:
         "rpi_health": load_health(run_dir),
     }
 
+    # ---- vehicle axes for this run (mount angle changes whenever the setup is re-attached)
+    vframe = estimate_vehicle_frame(imu, imu_t, fixes, manifest)
+    report["vehicle_frame"] = vframe["info"]
+
     # ---- per IMU sample file (104 Hz)
     gps_at_imu = interpolate_gps(fixes, imu_t)
+    veh_imu = vehicle_columns(vframe, np.column_stack([imu[c] for c in ("ax", "ay", "az")]),
+                              np.column_stack([imu[c] for c in ("gx", "gy", "gz")]), gps_at_imu["speed"])
     nearest_frame = np.full(len(imu_t), -1, dtype=np.int64)
     frame_offset_ms = np.full(len(imu_t), np.nan)
     if frames_t is not None:
@@ -432,7 +582,7 @@ def generate_synchronized_dataset(run_dir: Path) -> Optional[Path]:
                     "ax_g", "ay_g", "az_g", "gx_deg_s", "gy_deg_s", "gz_deg_s", "imu_read_ok",
                     "gps_latitude", "gps_longitude", "gps_speed_kmh", "gps_course_deg", "gps_valid",
                     "camera_frame_idx", "camera_video_time_s", "camera_frame_offset_ms",
-                    "imu_temp_c", "rpi_cpu_temp_c", "rpi_throttled_hex"])
+                    "imu_temp_c", "rpi_cpu_temp_c", "rpi_throttled_hex", *VEHICLE_COLUMNS])
         for i in range(len(imu_t)):
             frame = int(nearest_frame[i])
             w.writerow([int(imu["t"][i]), int(imu_t[i]), f"{(imu_t[i] - origin_ns) / 1e9:.6f}", imu["utc"][i],
@@ -442,7 +592,8 @@ def generate_synchronized_dataset(run_dir: Path) -> Optional[Path]:
                         fmt(gps_at_imu["speed"][i], 3), fmt(gps_at_imu["course"][i], 1), int(gps_at_imu["valid"][i]),
                         frame, f"{pts_ms[frame] / 1000:.3f}" if frame >= 0 else "",
                         fmt(frame_offset_ms[i], 3),
-                        fmt(imu["imu_temp"][i], 2), fmt(imu["cpu_temp"][i], 1), imu["throttled"][i]])
+                        fmt(imu["imu_temp"][i], 2), fmt(imu["cpu_temp"][i], 1), imu["throttled"][i],
+                        *(fmt(veh_imu[c][i], d) for c, d in zip(VEHICLE_COLUMNS, VEHICLE_DIGITS))])
 
     out_path = imu_path
     if frames_t is not None:
@@ -453,6 +604,8 @@ def generate_synchronized_dataset(run_dir: Path) -> Optional[Path]:
         bracket_ms = (imu_t[pos] - imu_t[pos - 1]) / 1e6
         covered = (frames_t >= imu_t[0]) & (frames_t <= imu_t[-1]) & (bracket_ms <= IMU_MAX_BRACKET_MS)
         gps_at_frames = interpolate_gps(fixes, frames_t)
+        veh_frames = vehicle_columns(vframe, np.column_stack([interp[c] for c in ("ax", "ay", "az")]),
+                                     np.column_stack([interp[c] for c in ("gx", "gy", "gz")]), gps_at_frames["speed"])
         window_lo = np.searchsorted(imu_t, np.concatenate(([frames_t[0] - int(np.median(np.diff(frames_t)))], frames_t[:-1])), side="right")
         window_hi = np.searchsorted(imu_t, frames_t, side="right")
 
@@ -465,7 +618,8 @@ def generate_synchronized_dataset(run_dir: Path) -> Optional[Path]:
                         "ax_window_mean", "ay_window_mean", "az_window_mean", "accel_window_p2p_g",
                         "gx_window_mean", "gy_window_mean", "gz_window_mean",
                         "gps_latitude", "gps_longitude", "gps_speed_kmh", "gps_course_deg", "gps_valid",
-                        "nearest_imu_sample_ms", "imu_bracket_ms", "rpi_cpu_temp_c", "sensor_timestamp_ns"])
+                        "nearest_imu_sample_ms", "imu_bracket_ms", "rpi_cpu_temp_c", "sensor_timestamp_ns",
+                        *VEHICLE_COLUMNS])
             for k in range(len(frames_t)):
                 base = [k, f"{pts_ms[k]:.3f}", f"{pts_ms[k] / 1000:.3f}", int(frames_t[k]),
                         f"{(frames_t[k] - origin_ns) / 1e9:.6f}", video_file, int(covered[k])]
@@ -489,7 +643,9 @@ def generate_synchronized_dataset(run_dir: Path) -> Optional[Path]:
                             fmt(gps_at_frames["speed"][k], 3), fmt(gps_at_frames["course"][k], 1),
                             int(gps_at_frames["valid"][k])]
                 w.writerow(base + imu_cols + gps_cols + nearest_cols + [fmt(imu["cpu_temp"][pos[k]], 1),
-                           int(sensor_ts[k]) if sensor_ts is not None else ""])
+                           int(sensor_ts[k]) if sensor_ts is not None else "",
+                           *(fmt(veh_frames[c][k], d) if covered[k] else ""
+                             for c, d in zip(VEHICLE_COLUMNS, VEHICLE_DIGITS))])
 
         frame_gaps = np.diff(pts_ms)
         nominal = float(np.median(frame_gaps))
@@ -523,6 +679,10 @@ def generate_synchronized_dataset(run_dir: Path) -> Optional[Path]:
     calibration_status = report["imu_calibration"]["status"] or "not recorded (older run)"
     print(f"    IMU calibration: {calibration_status}"
           + "".join(f"\n      [X] {problem}" for problem in report["imu_calibration"]["problems"] or []))
+    vf = report["vehicle_frame"]
+    print(f"    Vehicle axes: {vf['method']} | tilt {vf['mount_tilt_from_sensor_z_deg']} deg, up from {vf['up_source']}"
+          + (f" | forward fit r={vf['forward_fit_correlation']}" if vf.get("forward_in_sensor_axes") else "")
+          + (f"\n      [!] forward axis not found: {vf['forward_rejected']}" if vf.get("forward_rejected") else ""))
     health = report["rpi_health"]
     if health and health["samples"]:
         print(f"    Pi CPU temp: start {health['cpu_temp_start_c']:.1f} C, max {health['cpu_temp_max_c']:.1f} C, "
