@@ -16,6 +16,12 @@ How each stream gets a monotonic timestamp:
            (2) for older runs without metadata, an estimate of frame 0 (see estimate_frame0).
            Every later frame = frame 0 + its own PTS from camera.pts, so dropped frames are
            handled correctly.
+           On the Pi, SensorTimestamp is the CSI-2 start-of-frame: the moment the FIRST row starts
+           being read out, i.e. the END of that row's exposure. The sensor is rolling-shutter, so
+           the row in the middle of the image is read out readout/2 later. With metadata, each frame
+           is therefore placed at the exposure midpoint of the image centre:
+               SensorTimestamp - ExposureTime/2 + readout/2
+           (frame_mono_ns). The raw SensorTimestamp is kept as sensor_timestamp_ns.
   GPS    : NMEA arrival time minus the measured receiver->Pi latency (arrival UTC - fix UTC),
            then linearly interpolated between 1 Hz fixes.
 
@@ -71,8 +77,8 @@ def load_imu(run_dir: Path) -> Optional[Dict[str, np.ndarray]]:
     path = run_dir / "imu.csv"
     if not path.exists():
         return None
-    cols = {k: [] for k in ("t", "ax", "ay", "az", "gx", "gy", "gz", "ok")}
-    utc = []
+    cols = {k: [] for k in ("t", "ax", "ay", "az", "gx", "gy", "gz", "ok", "imu_temp", "cpu_temp")}
+    utc, throttled = [], []
     with path.open(newline="", encoding="utf-8", errors="ignore") as f:
         for row in csv.DictReader(f):
             try:
@@ -83,12 +89,47 @@ def load_imu(run_dir: Path) -> Optional[Dict[str, np.ndarray]]:
             for key, value in zip(("t", "ax", "ay", "az", "gx", "gy", "gz"), values):
                 cols[key].append(value)
             cols["ok"].append(int(row.get("imu_read_ok") or 1))
+            # Columns added for Pi health logging; absent (NaN / "") in older runs.
+            cols["imu_temp"].append(to_float(row.get("imu_temp_c")))
+            cols["cpu_temp"].append(to_float(row.get("rpi_cpu_temp_c")))
+            throttled.append(row.get("rpi_throttled_hex") or "")
             utc.append(row.get("utc_time", ""))
     if len(cols["t"]) < 10:
         return None
     data = {k: np.asarray(v, dtype=np.int64 if k in ("t", "ok") else np.float64) for k, v in cols.items()}
     data["utc"] = np.asarray(utc, dtype=object)
+    data["throttled"] = np.asarray(throttled, dtype=object)
     return data
+
+
+def to_float(value) -> float:
+    try:
+        return float(value)
+    except (TypeError, ValueError):
+        return float("nan")
+
+
+def load_health(run_dir: Path) -> Optional[dict]:
+    """Summary of health.csv (1 Hz Pi CPU temperature and throttle flags) if the run has one."""
+    path = run_dir / "health.csv"
+    if not path.exists():
+        return None
+    temps, under_voltage, throttled = [], 0, 0
+    with path.open(newline="", encoding="utf-8", errors="ignore") as f:
+        for row in csv.DictReader(f):
+            temp = to_float(row.get("cpu_temp_c"))
+            if math.isfinite(temp):
+                temps.append(temp)
+            under_voltage += row.get("under_voltage_now") == "1"
+            throttled += row.get("throttled_now") == "1"
+    return {
+        "samples": len(temps),
+        "cpu_temp_start_c": temps[0] if temps else None,
+        "cpu_temp_max_c": max(temps) if temps else None,
+        "cpu_temp_end_c": temps[-1] if temps else None,
+        "seconds_under_voltage": under_voltage,
+        "seconds_throttled": throttled,
+    }
 
 
 def load_pts(run_dir: Path) -> np.ndarray:
@@ -107,24 +148,62 @@ def load_pts(run_dir: Path) -> np.ndarray:
 
 
 def load_sensor_timestamps(run_dir: Path) -> Tuple[np.ndarray, np.ndarray]:
-    """Parse rpicam-vid --metadata txt output: blocks of Key=Value lines separated by blank lines."""
+    """Parse rpicam-vid --metadata txt output: one block of Key=Value lines per frame.
+
+    Blocks are normally separated by blank lines; a repeated key also starts a new block, so the
+    parser does not depend on the exact separator. Returns (SensorTimestamp ns, ExposureTime us).
+    """
     path = run_dir / "camera_metadata.txt"
     if not path.exists():
         return np.empty(0, dtype=np.int64), np.empty(0)
     stamps, exposures = [], []
     stamp, exposure = None, float("nan")
-    for line in path.read_text(encoding="utf-8", errors="ignore").splitlines() + [""]:
+
+    def close_block():
+        nonlocal stamp, exposure
+        if stamp is not None:
+            stamps.append(stamp)
+            exposures.append(exposure)
+        stamp, exposure = None, float("nan")
+
+    for line in path.read_text(encoding="utf-8", errors="ignore").splitlines():
         line = line.strip()
-        if not line:
-            if stamp is not None:
-                stamps.append(stamp)
-                exposures.append(exposure)
-            stamp, exposure = None, float("nan")
-        elif line.startswith("SensorTimestamp="):
-            stamp = int(line.split("=", 1)[1])
-        elif line.startswith("ExposureTime="):
-            exposure = float(line.split("=", 1)[1])
-    return np.asarray(stamps, dtype=np.int64), np.asarray(exposures)
+        try:
+            if not line:
+                close_block()
+            elif line.startswith("SensorTimestamp="):
+                if stamp is not None:
+                    close_block()
+                stamp = int(line.split("=", 1)[1])
+            elif line.startswith("ExposureTime="):
+                exposure = float(line.split("=", 1)[1])
+        except ValueError:
+            continue  # truncated last line after a power cut
+    close_block()
+    stamps, exposures = np.asarray(stamps, dtype=np.int64), np.asarray(exposures)
+    # A power cut can leave a half-written final number; keep only the strictly increasing prefix.
+    bad = np.nonzero(np.diff(stamps) <= 0)[0]
+    if len(bad):
+        stamps, exposures = stamps[:bad[0] + 1], exposures[:bad[0] + 1]
+    return stamps, exposures
+
+
+def sensor_readout_ms(run_dir: Path) -> Optional[float]:
+    """Rolling-shutter readout time (first to last row) of the sensor mode libcamera selected.
+
+    Estimated as one frame period at the mode's maximum frame rate, both read from camera.stderr.log
+    (e.g. 'SRGGB10_CSI2P,2304x1296/56.0255' -> 17.8 ms). This includes the minimum vertical blanking,
+    so it overestimates readout by ~4% (< 1 ms).
+    """
+    path = run_dir / "camera.stderr.log"
+    if not path.exists():
+        return None
+    text = path.read_text(encoding="utf-8", errors="ignore")
+    selected = re.search(r"Selected sensor format: (\d+x\d+)", text)
+    if not selected:
+        return None
+    mode = re.search(r"," + re.escape(selected.group(1)) + r"/([0-9.]+)", text)
+    return 1000.0 / float(mode.group(1)) if mode else None
 
 
 def libcamera_config_time_ns(run_dir: Path) -> Optional[int]:
@@ -224,26 +303,42 @@ def estimate_frame0(run_dir: Path, manifest: dict, pts_ms: np.ndarray, imu_t: np
     return result
 
 
-def frame_times(run_dir: Path, manifest: dict, pts_ms: np.ndarray, imu_t: np.ndarray) -> Tuple[Optional[np.ndarray], dict]:
-    """Monotonic timestamp of every frame plus a description of how it was obtained."""
+def frame_times(run_dir: Path, manifest: dict, pts_ms: np.ndarray,
+                imu_t: np.ndarray) -> Tuple[Optional[np.ndarray], dict, Optional[np.ndarray]]:
+    """(frame time used for sync, how it was obtained, raw SensorTimestamp per frame or None)."""
     if len(pts_ms) < 2 or np.any(np.diff(pts_ms) <= 0):
-        return None, {"method": "invalid_camera_pts", "frames": int(len(pts_ms))}
+        return None, {"method": "invalid_camera_pts", "frames": int(len(pts_ms))}, None
 
     stamps, exposures = load_sensor_timestamps(run_dir)
-    if len(stamps) == len(pts_ms):
-        info = {"method": "sensor_timestamp_per_frame", "frame0_mono_ns": int(stamps[0]), "uncertainty_ms": 1.0,
-                "pts_vs_sensor_max_diff_ms": round(float(np.max(np.abs((stamps - stamps[0]) / 1e6 - pts_ms))), 3),
-                "median_exposure_ms": round(float(np.nanmedian(exposures)) / 1000, 3) if len(exposures) else None}
-        return stamps.astype(np.int64), info
     if len(stamps) > 0:
-        info = {"method": "sensor_timestamp_frame0_plus_pts", "frame0_mono_ns": int(stamps[0]), "uncertainty_ms": 1.0,
+        readout_ms = sensor_readout_ms(run_dir)
+        median_exposure_us = float(np.nanmedian(exposures)) if np.isfinite(exposures).any() else 0.0
+        exposures = np.where(np.isfinite(exposures), exposures, median_exposure_us)
+        common = {"frame_time_reference": "exposure midpoint of the image centre row",
+                  "sensor_readout_ms": round(readout_ms, 3) if readout_ms is not None else None,
+                  "median_exposure_ms": round(median_exposure_us / 1000, 3),
+                  # readout estimate is within ~1 ms; without it the centre row could be off by half a readout
+                  "uncertainty_ms": 1.0 if readout_ms is not None else 10.0}
+        half_readout_ns = int((readout_ms or 0.0) * 1e6 / 2)
+    if len(stamps) == len(pts_ms):
+        centre = stamps - (exposures * 1e3 / 2).astype(np.int64) + half_readout_ns
+        info = {"method": "sensor_timestamp_per_frame", "frame0_mono_ns": int(centre[0]),
+                "frame0_sensor_timestamp_ns": int(stamps[0]), **common,
+                "pts_vs_sensor_max_diff_ms": round(float(np.max(np.abs((stamps - stamps[0]) / 1e6 - pts_ms))), 3)}
+        return centre.astype(np.int64), info, stamps.astype(np.int64)
+    if len(stamps) > 0:
+        # Counts disagree (e.g. a truncated metadata file): anchor frame 0, use PTS for the rest.
+        frame0 = int(stamps[0] - median_exposure_us * 1e3 / 2) + half_readout_ns
+        info = {"method": "sensor_timestamp_frame0_plus_pts", "frame0_mono_ns": frame0,
+                "frame0_sensor_timestamp_ns": int(stamps[0]), **common,
                 "note": f"metadata blocks ({len(stamps)}) != pts lines ({len(pts_ms)})"}
-        return stamps[0] + (pts_ms * 1e6).astype(np.int64), info
+        raw = stamps[0] + (pts_ms * 1e6).astype(np.int64)
+        return frame0 + (pts_ms * 1e6).astype(np.int64), info, raw
 
     info = estimate_frame0(run_dir, manifest, pts_ms, imu_t)
     if info["frame0_mono_ns"] is None:
-        return None, info
-    return info["frame0_mono_ns"] + (pts_ms * 1e6).astype(np.int64), info
+        return None, info, None
+    return info["frame0_mono_ns"] + (pts_ms * 1e6).astype(np.int64), info, None
 
 
 def interpolate_gps(fixes: Dict[str, np.ndarray], t: np.ndarray) -> Dict[str, np.ndarray]:
@@ -291,7 +386,8 @@ def generate_synchronized_dataset(run_dir: Path) -> Optional[Path]:
     channels = ("ax", "ay", "az", "gx", "gy", "gz")
 
     pts_ms = load_pts(run_dir)
-    frames_t, timing = frame_times(run_dir, manifest, pts_ms, imu_t) if len(pts_ms) else (None, {"method": "no_camera"})
+    frames_t, timing, sensor_ts = (frame_times(run_dir, manifest, pts_ms, imu_t) if len(pts_ms)
+                                   else (None, {"method": "no_camera"}, None))
     fixes, gps_info = load_gps_fixes(run_dir)
 
     video_file = "camera.mp4" if (run_dir / "camera.mp4").exists() else "camera.h264"
@@ -310,6 +406,9 @@ def generate_synchronized_dataset(run_dir: Path) -> Optional[Path]:
             "failed_reads_held": int(np.sum(imu["ok"] == 0)),
         },
         "gps": gps_info,
+        "imu_calibration": {k: manifest.get("imu_calibration", {}).get(k)
+                            for k in ("status", "problems", "warnings", "max_residual_mg", "file")},
+        "rpi_health": load_health(run_dir),
     }
 
     # ---- per IMU sample file (104 Hz)
@@ -332,7 +431,8 @@ def generate_synchronized_dataset(run_dir: Path) -> Optional[Path]:
         w.writerow(["sample_mono_ns", "motion_mono_ns", "elapsed_s", "utc_time",
                     "ax_g", "ay_g", "az_g", "gx_deg_s", "gy_deg_s", "gz_deg_s", "imu_read_ok",
                     "gps_latitude", "gps_longitude", "gps_speed_kmh", "gps_course_deg", "gps_valid",
-                    "camera_frame_idx", "camera_video_time_s", "camera_frame_offset_ms"])
+                    "camera_frame_idx", "camera_video_time_s", "camera_frame_offset_ms",
+                    "imu_temp_c", "rpi_cpu_temp_c", "rpi_throttled_hex"])
         for i in range(len(imu_t)):
             frame = int(nearest_frame[i])
             w.writerow([int(imu["t"][i]), int(imu_t[i]), f"{(imu_t[i] - origin_ns) / 1e9:.6f}", imu["utc"][i],
@@ -341,7 +441,8 @@ def generate_synchronized_dataset(run_dir: Path) -> Optional[Path]:
                         fmt(gps_at_imu["lat"][i], 7), fmt(gps_at_imu["lon"][i], 7),
                         fmt(gps_at_imu["speed"][i], 3), fmt(gps_at_imu["course"][i], 1), int(gps_at_imu["valid"][i]),
                         frame, f"{pts_ms[frame] / 1000:.3f}" if frame >= 0 else "",
-                        fmt(frame_offset_ms[i], 3)])
+                        fmt(frame_offset_ms[i], 3),
+                        fmt(imu["imu_temp"][i], 2), fmt(imu["cpu_temp"][i], 1), imu["throttled"][i]])
 
     out_path = imu_path
     if frames_t is not None:
@@ -364,7 +465,7 @@ def generate_synchronized_dataset(run_dir: Path) -> Optional[Path]:
                         "ax_window_mean", "ay_window_mean", "az_window_mean", "accel_window_p2p_g",
                         "gx_window_mean", "gy_window_mean", "gz_window_mean",
                         "gps_latitude", "gps_longitude", "gps_speed_kmh", "gps_course_deg", "gps_valid",
-                        "nearest_imu_sample_ms", "imu_bracket_ms"])
+                        "nearest_imu_sample_ms", "imu_bracket_ms", "rpi_cpu_temp_c", "sensor_timestamp_ns"])
             for k in range(len(frames_t)):
                 base = [k, f"{pts_ms[k]:.3f}", f"{pts_ms[k] / 1000:.3f}", int(frames_t[k]),
                         f"{(frames_t[k] - origin_ns) / 1e9:.6f}", video_file, int(covered[k])]
@@ -387,7 +488,8 @@ def generate_synchronized_dataset(run_dir: Path) -> Optional[Path]:
                 gps_cols = [fmt(gps_at_frames["lat"][k], 7), fmt(gps_at_frames["lon"][k], 7),
                             fmt(gps_at_frames["speed"][k], 3), fmt(gps_at_frames["course"][k], 1),
                             int(gps_at_frames["valid"][k])]
-                w.writerow(base + imu_cols + gps_cols + nearest_cols)
+                w.writerow(base + imu_cols + gps_cols + nearest_cols + [fmt(imu["cpu_temp"][pos[k]], 1),
+                           int(sensor_ts[k]) if sensor_ts is not None else ""])
 
         frame_gaps = np.diff(pts_ms)
         nominal = float(np.median(frame_gaps))
@@ -418,6 +520,14 @@ def generate_synchronized_dataset(run_dir: Path) -> Optional[Path]:
     print(f"[+] {run_dir.name}: {timing.get('method')} | frames={len(frames_t) if frames_t is not None else 0} "
           f"| est. max cam-IMU error {report.get('estimated_max_camera_imu_error_ms', '-')} ms"
           + (f" | old anchor off by {report['old_pipeline']['old_minus_new_frame0_s']:+.3f} s" if "old_pipeline" in report else ""))
+    calibration_status = report["imu_calibration"]["status"] or "not recorded (older run)"
+    print(f"    IMU calibration: {calibration_status}"
+          + "".join(f"\n      [X] {problem}" for problem in report["imu_calibration"]["problems"] or []))
+    health = report["rpi_health"]
+    if health and health["samples"]:
+        print(f"    Pi CPU temp: start {health['cpu_temp_start_c']:.1f} C, max {health['cpu_temp_max_c']:.1f} C, "
+              f"end {health['cpu_temp_end_c']:.1f} C | under-voltage {health['seconds_under_voltage']} s | "
+              f"throttled {health['seconds_throttled']} s")
     return out_path
 
 

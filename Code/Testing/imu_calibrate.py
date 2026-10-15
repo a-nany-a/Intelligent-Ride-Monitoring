@@ -26,7 +26,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "DataCollector"))
 from imu_driver import (ACCEL_RANGES, DEFAULT_ACCEL_RANGE_G, DEFAULT_CALIBRATION_PATH,  # noqa: E402
                         DEFAULT_DLPF_CFG, DEFAULT_GYRO_RANGE_DPS, GYRO_DLPF, GYRO_RANGES, Imu,
-                        ImuCalibration)
+                        ImuCalibration, assess_calibration, print_calibration_verdict)
 
 POSITIONS = [
     ("+Z", 2, +1, "flat, chip/components facing UP"),
@@ -112,20 +112,22 @@ def main() -> int:
         positions={k: {"raw_mean": v["raw_mean"], "raw_std": v["raw_std"]} for k, v in captures.items()},
     )
 
-    # Residual check: every still position should read |a| = 1 g after correction.
-    residuals = []
-    for capture in captures.values():
-        a = calibration.apply(tuple(capture["raw_mean"]))[:3]
-        residuals.append(abs(sum(x * x for x in a) ** 0.5 - 1.0))
-
     print("\nCALIBRATION RESULTS")
     print("===================")
     for i, axis in enumerate(AXES):
         print(f"Accel {axis}: bias = {bias[i]:+.4f} g | scale = {scale[i]:.4f}")
     print(f"Gyro bias: ({gyro_bias[0]:+.3f}, {gyro_bias[1]:+.3f}, {gyro_bias[2]:+.3f}) deg/s at {temperature:.1f} C")
-    print(f"Max |1 g| residual after correction: {max(residuals) * 1000:.1f} mg")
-    if any(abs(s - 1.0) > 0.1 for s in scale):
-        print("[!] A scale factor is >10% from 1.0; check the orientations and re-run.")
+
+    # Every still position should read |a| = 1 g after correction; same check sensor_logger.py runs.
+    verdict = assess_calibration(calibration, args.output, args.accel_range, args.gyro_range, args.dlpf)
+    print()
+    print_calibration_verdict(verdict)
+
+    if verdict["status"] != "SUCCESSFUL":
+        answer = input("Calibration is UNSUCCESSFUL. Save it anyway? [y/N] ").strip().lower()
+        if answer != "y":
+            print(f"Not saved. Existing file (if any) left unchanged: {args.output}")
+            return 1
 
     args.output.parent.mkdir(parents=True, exist_ok=True)
     calibration.save(args.output)

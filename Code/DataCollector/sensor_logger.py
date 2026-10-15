@@ -11,6 +11,7 @@ Outputs in each run directory:
                           used by sync_processor.py to place every frame on the IMU clock exactly
   - imu.csv      : High-rate accelerometer & gyroscope samples fused with latest GPS state
   - gps.csv      : Raw NMEA sentence arrival log with monotonic timestamps
+  - health.csv   : 1 Hz Raspberry Pi CPU temperature, clock and under-voltage/throttle flags
   - manifest.json: Metadata linking all streams to a shared monotonic clock
   - status.json  : Live collection state for remote monitoring and safe shutdown confirmation
 """
@@ -32,14 +33,20 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 try:
     from gps_driver import GpsDriver
     from imu_driver import (ACCEL_RANGES, DEFAULT_ACCEL_RANGE_G, DEFAULT_DLPF_CFG, DEFAULT_GYRO_RANGE_DPS,
-                            GYRO_DLPF, GYRO_RANGES, Imu, load_calibration)
+                            GYRO_DLPF, GYRO_RANGES, Imu, assess_calibration, load_calibration,
+                            print_calibration_verdict)
     from sync_processor import generate_synchronized_dataset
+    from system_health import (HOT_CPU_TEMP_C, HealthMonitor, UNDERVOLTAGE_NOW, describe_run_flags,
+                               describe_throttled, read_cpu_temp_c, read_throttled)
 except ImportError:
     from Code.DataCollector.gps_driver import GpsDriver
     from Code.DataCollector.imu_driver import (ACCEL_RANGES, DEFAULT_ACCEL_RANGE_G, DEFAULT_DLPF_CFG,
                                                DEFAULT_GYRO_RANGE_DPS, GYRO_DLPF, GYRO_RANGES, Imu,
-                                               load_calibration)
+                                               assess_calibration, load_calibration, print_calibration_verdict)
     from Code.DataCollector.sync_processor import generate_synchronized_dataset
+    from Code.DataCollector.system_health import (HOT_CPU_TEMP_C, HealthMonitor, UNDERVOLTAGE_NOW,
+                                                  describe_run_flags, describe_throttled, read_cpu_temp_c,
+                                                  read_throttled)
 
 # Sensor Defaults
 GPS_PORT, GPS_BAUDRATE = "/dev/serial0", 9600
@@ -56,18 +63,24 @@ def write_json_atomically(path: Path, payload: dict) -> None:
     os.replace(temporary_path, path)
 
 
+def fmt_temp(temp_c) -> str:
+    return f"{temp_c:.1f} C" if temp_c is not None else "? C"
+
+
 def build_imu(args):
     """Create the IMU with calibration loaded from the JSON file produced on this sensor."""
     calibration, calibration_path = load_calibration(args.imu_calibration)
-    if calibration_path is None and args.show_calibration_status:
-        print(f"[!] No IMU calibration file at {args.imu_calibration}. Accelerometer is UNCALIBRATED.")
-        print("    Run: python3 Code/Testing/imu_calibrate.py (six-position calibration)")
     imu = Imu(accel_range_g=args.accel_range, gyro_range_dps=args.gyro_range,
               dlpf_cfg=args.dlpf, calibration=calibration)
-    if calibration.accel_range_g not in (None, imu.accel_range_g) or calibration.gyro_range_dps not in (None, imu.gyro_range_dps):
-        print(f"[!] Calibration was made at +-{calibration.accel_range_g} g / +-{calibration.gyro_range_dps} deg/s but "
-              f"the IMU now runs at +-{imu.accel_range_g} g / +-{imu.gyro_range_dps} deg/s. Re-run imu_calibrate.py.")
     return imu, calibration, calibration_path
+
+
+def calibration_verdict(imu, calibration, calibration_path, runtime=None) -> dict:
+    """SUCCESSFUL / UNSUCCESSFUL verdict for the loaded calibration (plus the start-of-run still capture)."""
+    verdict = assess_calibration(calibration, calibration_path, imu.accel_range_g, imu.gyro_range_dps,
+                                 imu.dlpf_cfg, runtime)
+    verdict["file"] = str(calibration_path) if calibration_path else None
+    return verdict
 
 
 def rpicam_supports_metadata(binary: str) -> bool:
@@ -139,8 +152,6 @@ def parse_args():
                         help=f"Gyroscope full scale in deg/s (default: {DEFAULT_GYRO_RANGE_DPS})")
     parser.add_argument("--dlpf", type=int, default=DEFAULT_DLPF_CFG, choices=sorted(GYRO_DLPF),
                         help=f"IMU digital low-pass filter setting (default: {DEFAULT_DLPF_CFG} = ~41 Hz)")
-    parser.add_argument("--show-calibration-status", action="store_true",
-                        help="Print IMU calibration status on screen (always recorded in manifest.json)")
     parser.add_argument("--still-seconds", type=float, default=3.0,
                         help="Seconds to hold the vehicle still at start for gyro bias + mount orientation (0 disables)")
     parser.add_argument("--preflight", action="store_true", help="Verify sensor connectivity and exit")
@@ -159,12 +170,18 @@ def run_preflight(args):
         imu, calibration, calibration_path = build_imu(args)
         sample = imu.read()
         print(f"    [+] IMU OK! {imu.config_summary()}")
-        if args.show_calibration_status:
-            print(f"        Calibration: {calibration.method} ({calibration_path or 'missing'})")
-        print(f"        Accel=({sample[0]:+.3f}, {sample[1]:+.3f}, {sample[2]:+.3f})g")
+        print(f"        Accel=({sample[0]:+.3f}, {sample[1]:+.3f}, {sample[2]:+.3f})g "
+              f"|A|={sum(v * v for v in sample[:3]) ** 0.5:.3f}g (should be ~1.000 when still)")
+        print_calibration_verdict(calibration_verdict(imu, calibration, calibration_path), indent="    ")
         imu.close()
     except Exception as e:
         print(f"    [!] IMU Check FAILED: {e}")
+
+    # Raspberry Pi health (power bank under-voltage is the usual cause of sudden disconnects)
+    cpu_temp, throttled = read_cpu_temp_c(), read_throttled()
+    print(f"[*] Raspberry Pi health: CPU {fmt_temp(cpu_temp)} | throttle flags: {describe_throttled(throttled)}")
+    if throttled is not None and throttled & UNDERVOLTAGE_NOW:
+        print("    [!] UNDER-VOLTAGE NOW: the power bank / cable cannot supply enough current.")
 
     # 2. GPS Check
     print(f"[*] Checking GPS receiver on {args.gps_port} @ {args.gps_baud} baud...")
@@ -215,6 +232,8 @@ def main():
     stopped_early = False
     synced_csv = None
     last_gps_snap = None
+    cal_verdict = None
+    health = None
 
     def request_stop(signum, _frame):
         """Let the collection loop and finally block close files cleanly."""
@@ -240,6 +259,10 @@ def main():
                 "speed_kmh": last_gps_snap["speed_kmh"],
                 "hdop": last_gps_snap["hdop"],
             }
+        if cal_verdict is not None:
+            payload["imu_calibration_status"] = cal_verdict["status"]
+        if health is not None:
+            payload["rpi_health"] = health.summary()
         payload.update(extra)
         try:
             write_json_atomically(status_path, payload)
@@ -268,8 +291,11 @@ def main():
         # 1. Initialize IMU
         imu, imu_calibration, imu_calibration_path = build_imu(args)
         print(f"[*] IMU initialized: {imu.config_summary()}")
-        if args.show_calibration_status:
-            print(f"    Calibration: {imu_calibration.method} ({imu_calibration_path or 'missing'})")
+
+        # Pi temperature / under-voltage logger (1 Hz, fsync'd so it survives a sudden power loss)
+        health = HealthMonitor(run_dir / "health.csv")
+        health.start()
+        print(f"[*] Raspberry Pi health: CPU {fmt_temp(health.cpu_temp_c)} | {describe_throttled(health.throttled)}")
 
         # Per-run gyro bias (drifts with temperature) and mounting orientation (gravity vector).
         runtime_bias = None
@@ -283,6 +309,9 @@ def main():
             else:
                 print(f"    [!] Vehicle was moving (gyro std {runtime_bias['gyro_std_dps']} deg/s); "
                       "using calibration-file gyro bias instead.")
+        cal_verdict = calibration_verdict(imu, imu_calibration, imu_calibration_path, runtime_bias)
+        print_calibration_verdict(cal_verdict)
+        publish_status("calibration_checked")
 
         # 2. Initialize GPS Writer and Driver
         gps_csv_path = run_dir / "gps.csv"
@@ -364,6 +393,7 @@ def main():
         # 4. Set Shared Timebase Origin
         origin_ns = time.monotonic_ns()
         origin_ns_box[0] = origin_ns
+        health.origin_ns = origin_ns
         origin_utc = utc_now_iso()
         end_ns = origin_ns + round(args.duration * 1_000_000_000)
         period_ns = round(1_000_000_000 / args.imu_rate)
@@ -386,6 +416,10 @@ def main():
             "imu_group_delay_ms": round(imu.group_delay_ms, 3),
             "imu_timestamp": "midpoint of the I2C register read",
             "imu_calibration": {
+                "status": cal_verdict["status"],
+                "problems": cal_verdict["problems"],
+                "warnings": cal_verdict["warnings"],
+                "max_residual_mg": cal_verdict["max_residual_mg"],
                 "file": str(imu_calibration_path) if imu_calibration_path else None,
                 "method": imu_calibration.method,
                 "created_utc": imu_calibration.created_utc,
@@ -394,6 +428,8 @@ def main():
                 "file_gyro_bias_dps": imu_calibration.gyro_bias_dps,
                 "runtime": runtime_bias,
             },
+            "system_health_file": "health.csv",
+            "rpi_health_at_start": health.summary(),
             "note": "IMU samples are periodic on monotonic clock; GPS is logged with arrival times and snapshotted per IMU row.",
         }
         (run_dir / "manifest.json").write_text(json.dumps(manifest, indent=2) + "\n")
@@ -413,7 +449,10 @@ def main():
                 "gps_speed_kmh", "gps_speed_knots", "gps_course_deg",
                 "gps_status", "gps_sats_tracked", "gps_hdop", "gps_fix_age_ms",
                 "imu_read_ok",
+                "imu_temp_c", "rpi_cpu_temp_c", "rpi_throttled_hex",
             ])
+            health.add_sync_file(imu_file)
+            health.add_sync_file(gps_file)
 
             print(f"\n[*] Recording started! Duration: {args.duration:g}s. Press Ctrl+C to stop early.\n")
             publish_status("recording", elapsed_seconds=0.0)
@@ -457,6 +496,9 @@ def main():
                     gps_snap["hdop"] if gps_snap["hdop"] is not None else "",
                     f"{gps_snap['fix_age_ms']:.1f}" if isinstance(gps_snap['fix_age_ms'], float) else "",
                     1 if imu.last_read_ok else 0,
+                    f"{imu.last_temperature_c:.2f}" if imu.last_temperature_c == imu.last_temperature_c else "",
+                    f"{health.cpu_temp_c:.1f}" if health.cpu_temp_c is not None else "",
+                    f"0x{health.throttled:x}" if health.throttled is not None else "",
                 ])
                 samples_collected += 1
 
@@ -487,6 +529,13 @@ def main():
                     print(f"Progress: {elapsed_s:5.1f}s / {args.duration:4.0f}s | IMU: {actual_rate:5.1f} Hz | GPS: {gps_info:24s} | Cam: {cam_info}")
                     print(f"    Accel (g)   : X={ax:+6.3f}  Y={ay:+6.3f}  Z={az:+6.3f}  |A|={(ax*ax + ay*ay + az*az) ** 0.5:5.3f}")
                     print(f"    Gyro (deg/s): X={gx:+7.2f}  Y={gy:+7.2f}  Z={gz:+7.2f}")
+                    cpu_temp = health.cpu_temp_c
+                    print(f"    Pi: CPU {fmt_temp(cpu_temp)} | {describe_throttled(health.throttled)}"
+                          f" | IMU cal: {cal_verdict['status']}")
+                    if health.throttled is not None and health.throttled & UNDERVOLTAGE_NOW:
+                        print("    [!] UNDER-VOLTAGE: power bank/cable is sagging; the Pi may cut out.")
+                    if cpu_temp is not None and cpu_temp >= HOT_CPU_TEMP_C:
+                        print(f"    [!] CPU is HOT ({cpu_temp:.1f} C); the Pi is throttling or about to.")
                     publish_status(
                         "recording",
                         elapsed_seconds=round(elapsed_s, 3),
@@ -525,7 +574,9 @@ def main():
             try: camera_stderr.close()
             except Exception: pass
 
-        # Cleanup IMU & GPS
+        # Cleanup health monitor, IMU & GPS
+        if health is not None:
+            health.stop()
         if imu is not None:
             imu.close()
         if gps is not None:
@@ -544,6 +595,13 @@ def main():
 
         for signum, previous_handler in original_signal_handlers.items():
             signal.signal(signum, previous_handler)
+
+    if cal_verdict is not None:
+        print()
+        print_calibration_verdict(cal_verdict)
+    if health is not None:
+        print(f"[*] Raspberry Pi health: max CPU {fmt_temp(health.max_cpu_temp_c)} | "
+              f"{describe_run_flags(health.throttled_seen)} | flags now: {describe_throttled(health.throttled)}")
 
     if collection_error:
         publish_status("failed", error=collection_error, synchronized_dataset=str(synced_csv) if synced_csv else None)

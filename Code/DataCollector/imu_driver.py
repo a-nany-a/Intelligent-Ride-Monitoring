@@ -51,6 +51,12 @@ DEFAULT_CALIBRATION_PATH = Path(__file__).resolve().parent / "imu_calibration.js
 STILL_GYRO_STD_DPS = 1.5
 STILL_ACCEL_STD_G = 0.03
 
+# Calibration acceptance limits used by assess_calibration().
+CAL_MAX_RESIDUAL_MG = 25.0      # |a| of every six-position capture must be within this of 1 g
+CAL_MAX_SCALE_ERROR = 0.10      # accel scale factors must be within 10% of 1.0
+CAL_MAX_GYRO_BIAS_DPS = 20.0    # MPU-6500 zero-rate offset is spec'd at +-5 deg/s; larger means it moved
+RUNTIME_MAX_GRAVITY_ERROR_G = 0.05  # |gravity| measured at run start must be within this of 1 g
+
 
 @dataclass
 class ImuCalibration:
@@ -99,6 +105,79 @@ def load_calibration(path: Optional[Path] = None) -> Tuple[ImuCalibration, Optio
     return ImuCalibration(method="uncalibrated"), None
 
 
+def calibration_residuals_mg(calibration: ImuCalibration) -> List[float]:
+    """| |a| - 1 g | in mg for every stored still position after applying the calibration."""
+    residuals = []
+    for capture in calibration.positions.values():
+        a = calibration.apply(tuple(capture["raw_mean"]), [0.0, 0.0, 0.0])[:3]
+        residuals.append(abs(math.sqrt(sum(x * x for x in a)) - 1.0) * 1000.0)
+    return residuals
+
+
+def assess_calibration(calibration: ImuCalibration, path: Optional[Path], accel_range_g: int,
+                       gyro_range_dps: int, dlpf_cfg: int, runtime: Optional[dict] = None) -> dict:
+    """Decide whether the IMU calibration is usable for this run.
+
+    Returns {"status": "SUCCESSFUL" | "UNSUCCESSFUL", "problems": [...], "warnings": [...], ...}.
+    `runtime` is the result of Imu.estimate_runtime_bias() when a start-of-run still capture was done.
+    """
+    problems, warnings = [], []
+    if path is None:
+        problems.append("no calibration file (run Code/Testing/imu_calibrate.py)")
+    elif calibration.method != "six_position":
+        problems.append(f"calibration method is '{calibration.method}', expected 'six_position'")
+    if calibration.accel_range_g not in (None, accel_range_g) or calibration.gyro_range_dps not in (None, gyro_range_dps):
+        problems.append(f"calibrated at +-{calibration.accel_range_g} g / +-{calibration.gyro_range_dps} deg/s "
+                        f"but running at +-{accel_range_g} g / +-{gyro_range_dps} deg/s")
+    if calibration.dlpf_cfg not in (None, dlpf_cfg):
+        warnings.append(f"calibrated with DLPF {calibration.dlpf_cfg}, running with DLPF {dlpf_cfg}")
+
+    bad_scale = [f"{axis}={s:.3f}" for axis, s in zip("XYZ", calibration.accel_scale) if abs(s - 1.0) > CAL_MAX_SCALE_ERROR]
+    if path is not None and bad_scale:
+        problems.append(f"accel scale off by >{CAL_MAX_SCALE_ERROR:.0%}: {', '.join(bad_scale)}")
+    if max(abs(b) for b in calibration.gyro_bias_dps) > CAL_MAX_GYRO_BIAS_DPS:
+        problems.append(f"gyro bias {[round(b, 2) for b in calibration.gyro_bias_dps]} deg/s is implausibly large")
+
+    residuals = calibration_residuals_mg(calibration)
+    max_residual = max(residuals) if residuals else None
+    if max_residual is not None and max_residual > CAL_MAX_RESIDUAL_MG:
+        problems.append(f"max |1 g| residual {max_residual:.1f} mg > {CAL_MAX_RESIDUAL_MG:.0f} mg")
+
+    if runtime is not None:
+        if not runtime.get("is_still"):
+            warnings.append("vehicle moved during the start-of-run still capture; gyro bias taken from the file "
+                            "and mounting orientation is unreliable")
+        else:
+            gravity_error = abs(runtime["gravity_norm_g"] - 1.0)
+            if gravity_error > RUNTIME_MAX_GRAVITY_ERROR_G:
+                problems.append(f"gravity measured at start = {runtime['gravity_norm_g']:.3f} g "
+                                f"(should be 1.000 +- {RUNTIME_MAX_GRAVITY_ERROR_G})")
+
+    return {
+        "status": "UNSUCCESSFUL" if problems else "SUCCESSFUL",
+        "problems": problems,
+        "warnings": warnings,
+        "max_residual_mg": round(max_residual, 2) if max_residual is not None else None,
+        "runtime_gravity_norm_g": runtime.get("gravity_norm_g") if runtime else None,
+    }
+
+
+def print_calibration_verdict(verdict: dict, indent: str = "") -> None:
+    """Print a hard-to-miss calibration result banner."""
+    line = "=" * 55
+    print(f"{indent}{line}")
+    print(f"{indent} IMU CALIBRATION: {verdict['status']}")
+    if verdict.get("max_residual_mg") is not None:
+        print(f"{indent}   six-position residual: {verdict['max_residual_mg']:.1f} mg (limit {CAL_MAX_RESIDUAL_MG:.0f} mg)")
+    if verdict.get("runtime_gravity_norm_g") is not None:
+        print(f"{indent}   gravity at start     : {verdict['runtime_gravity_norm_g']:.3f} g")
+    for problem in verdict["problems"]:
+        print(f"{indent}   [X] {problem}")
+    for warning in verdict["warnings"]:
+        print(f"{indent}   [!] {warning}")
+    print(f"{indent}{line}")
+
+
 def _signed_16(high: int, low: int) -> int:
     value = (high << 8) | low
     return value - 65536 if value >= 32768 else value
@@ -142,6 +221,7 @@ class Imu:
         self._last_reading = (0.0, 0.0, 1.0, 0.0, 0.0, 0.0)
         self._consecutive_errors = 0
         self.last_read_ok = True
+        self.last_temperature_c = float("nan")
 
     def _configure(self) -> None:
         writes = [
@@ -210,11 +290,12 @@ class Imu:
         return raw, temperature_c, True
 
     def read(self) -> Tuple[float, ...]:
-        """Calibrated (ax, ay, az [g], gx, gy, gz [deg/s]). Sets self.last_read_ok."""
-        raw, _, ok = self.read_raw()
+        """Calibrated (ax, ay, az [g], gx, gy, gz [deg/s]). Sets self.last_read_ok / last_temperature_c."""
+        raw, temperature_c, ok = self.read_raw()
         self.last_read_ok = ok
         if not ok:
             return self._last_reading
+        self.last_temperature_c = temperature_c
         self._last_reading = self.calibration.apply(raw, self.runtime_gyro_bias_dps)
         return self._last_reading
 
