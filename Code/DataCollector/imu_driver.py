@@ -212,10 +212,14 @@ class Imu:
         self.runtime_gyro_bias_dps: Optional[List[float]] = None
 
         self.bus = SMBus(bus_id)
-        self.address = self._wake(address)
-        time.sleep(0.1)
-        self.who_am_i = self.identity()
-        self._configure()
+        try:
+            self.address = self._wake(address)
+            time.sleep(0.1)
+            self.who_am_i = self.identity()
+            self._configure()
+        except (OSError, RuntimeError) as error:
+            self.bus.close()
+            raise RuntimeError(f"{error}\n{self.wiring_help()}") from error
 
         self._last_raw = (0.0, 0.0, 1.0, 0.0, 0.0, 0.0)
         self._last_reading = (0.0, 0.0, 1.0, 0.0, 0.0, 0.0)
@@ -236,12 +240,24 @@ class Imu:
                     return candidate
                 except OSError:
                     time.sleep(0.05)
-        self.bus.close()
-        raise RuntimeError(
-            f"No IMU answered on I2C bus {self.bus_id} at {', '.join(f'0x{a:02X}' for a in candidates)}.\n"
-            f"  Run 'i2cdetect -y {self.bus_id}' - it should show 68 (or 69).\n"
-            "  Empty grid: check VCC->pin 1 (3.3V), GND->pin 9, SDA->pin 3, SCL->pin 5 (SDA/SCL not swapped,\n"
-            "  jumpers seated). If 68 shows but this still fails, power-cycle the Pi (unplug ~10 s).")
+        raise RuntimeError(f"No IMU answered on I2C bus {self.bus_id} at "
+                           f"{', '.join(f'0x{a:02X}' for a in candidates)}.")
+
+    def wiring_help(self) -> str:
+        return (f"  Run 'i2cdetect -y {self.bus_id}' - it should show 68 (or 69).\n"
+                "  Empty grid: check VCC->pin 1 (3.3V), GND->pin 9, SDA->pin 3, SCL->pin 5 (SDA/SCL not swapped,\n"
+                "  jumpers seated). If it comes and goes when the board moves, a wire or header joint is loose.\n"
+                "  If 68 shows but this still fails, power-cycle the Pi (unplug ~10 s).")
+
+    def reconnect(self) -> None:
+        """Wake and reconfigure after a dropout (a brief power loss resets the IMU to sleep / defaults)."""
+        try:
+            self.address = self._wake(self.address)
+            time.sleep(0.1)
+            self._configure()
+            self._consecutive_errors = 0
+        except (OSError, RuntimeError) as error:
+            raise RuntimeError(f"{error}\n{self.wiring_help()}") from error
 
     def _configure(self) -> None:
         writes = [
@@ -335,7 +351,8 @@ class Imu:
             if delay > 0:
                 time.sleep(delay)
         if len(samples) < n // 2:
-            raise RuntimeError("Too many I2C errors during stationary capture")
+            raise RuntimeError("I2C connection to the IMU kept failing during the still capture "
+                               "(loose wire / poor contact?)")
         columns = list(zip(*samples))
         means = [statistics.fmean(c) for c in columns]
         stds = [statistics.pstdev(c) for c in columns]

@@ -51,14 +51,32 @@ def parse_args():
 
 def measure_position(imu: Imu, label: str, axis: int, sign: int, description: str, seconds: float) -> dict:
     """Prompt, then average a still capture; repeat until it is still and the right axis is vertical."""
+    needs_reconnect = False
     while True:
         input(f"\n[{label}] Place the IMU {description}. Hold it completely still and press Enter...")
-        imu.capture_stationary(0.5)  # let hands settle and the filter flush
-        capture = imu.capture_stationary(seconds)
+        try:
+            if needs_reconnect:
+                imu.reconnect()
+                needs_reconnect = False
+            imu.capture_stationary(0.5)  # let hands settle and the filter flush
+            capture = imu.capture_stationary(seconds)
+        except (OSError, RuntimeError) as error:
+            needs_reconnect = True
+            print(f"    [!] Lost the IMU on the I2C bus: {error}")
+            print("    [!] This is a WIRING fault (it happens when the board is moved). Secure the wires, "
+                  "then press Enter to retry this position.")
+            continue
         mean = capture["raw_mean"]
         std = capture["raw_std"]
-        print(f"    accel mean = ({mean[0]:+.4f}, {mean[1]:+.4f}, {mean[2]:+.4f}) g | "
+        norm = sum(m * m for m in mean[:3]) ** 0.5
+        print(f"    accel mean = ({mean[0]:+.4f}, {mean[1]:+.4f}, {mean[2]:+.4f}) g | |A| = {norm:.3f} g | "
               f"std = ({std[0]:.4f}, {std[1]:.4f}, {std[2]:.4f}) g")
+        if not 0.8 < norm < 1.2:
+            # Uncalibrated error is a few % at most; a still sensor cannot read far from 1 g.
+            needs_reconnect = True
+            print(f"    [!] |A| = {norm:.2f} g is impossible for a still sensor: readings are being corrupted on the "
+                  "I2C wires (loose jumper / poor contact / long wires). Fix the wiring and retry.")
+            continue
         if not capture["is_still"]:
             print("    [!] Sensor moved during capture. Retrying this position.")
             continue
