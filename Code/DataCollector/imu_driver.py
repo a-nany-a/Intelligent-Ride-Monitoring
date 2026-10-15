@@ -212,7 +212,7 @@ class Imu:
         self.runtime_gyro_bias_dps: Optional[List[float]] = None
 
         self.bus = SMBus(bus_id)
-        self.bus.write_byte_data(self.address, REG_PWR_MGMT_1, 0x00)  # wake, internal oscillator
+        self.address = self._wake(address)
         time.sleep(0.1)
         self.who_am_i = self.identity()
         self._configure()
@@ -222,6 +222,26 @@ class Imu:
         self._consecutive_errors = 0
         self.last_read_ok = True
         self.last_temperature_c = float("nan")
+
+    def _wake(self, address: int) -> int:
+        """Wake the IMU (internal oscillator), trying the alternate address (AD0 high = 0x69) too.
+
+        Errno 5 here means no device acknowledged on the bus: a wiring/power fault, not a software one.
+        """
+        candidates = [address] + [a for a in (0x68, 0x69) if a != address]
+        for candidate in candidates:
+            for _ in range(3):
+                try:
+                    self.bus.write_byte_data(candidate, REG_PWR_MGMT_1, 0x00)
+                    return candidate
+                except OSError:
+                    time.sleep(0.05)
+        self.bus.close()
+        raise RuntimeError(
+            f"No IMU answered on I2C bus {self.bus_id} at {', '.join(f'0x{a:02X}' for a in candidates)}.\n"
+            f"  Run 'i2cdetect -y {self.bus_id}' - it should show 68 (or 69).\n"
+            "  Empty grid: check VCC->pin 1 (3.3V), GND->pin 9, SDA->pin 3, SCL->pin 5 (SDA/SCL not swapped,\n"
+            "  jumpers seated). If 68 shows but this still fails, power-cycle the Pi (unplug ~10 s).")
 
     def _configure(self) -> None:
         writes = [

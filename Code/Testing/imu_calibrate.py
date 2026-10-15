@@ -72,8 +72,12 @@ def measure_position(imu: Imu, label: str, axis: int, sign: int, description: st
 
 def main() -> int:
     args = parse_args()
-    imu = Imu(accel_range_g=args.accel_range, gyro_range_dps=args.gyro_range, dlpf_cfg=args.dlpf,
-              calibration=ImuCalibration(method="uncalibrated"))
+    try:
+        imu = Imu(accel_range_g=args.accel_range, gyro_range_dps=args.gyro_range, dlpf_cfg=args.dlpf,
+                  calibration=ImuCalibration(method="uncalibrated"))
+    except RuntimeError as error:
+        print(f"[!] {error}")
+        return 1
     print("MPU-6500 Six-Position Calibration")
     print("=================================")
     print(f"IMU config: {imu.config_summary()}")
