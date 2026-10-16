@@ -1,0 +1,110 @@
+{
+  "timebase": "monotonic_ns",
+  "origin_mono_ns": 439663470073,
+  "origin_utc": "2026-10-16T11:40:07.237254+00:00",
+  "camera_command_launch_mono_ns": 439662234324,
+  "camera_pts_units": "milliseconds relative to first encoded frame (rpicam timecode format v2)",
+  "camera_command": [
+    "/usr/bin/rpicam-vid",
+    "--nopreview",
+    "--codec",
+    "h264",
+    "--inline",
+    "--width",
+    "1920",
+    "--height",
+    "1080",
+    "--framerate",
+    "30.0",
+    "--timeout",
+    "900000",
+    "--save-pts",
+    "runs/run_20261016T171003/camera.pts",
+    "--output",
+    "runs/run_20261016T171003/camera.h264",
+    "--metadata",
+    "runs/run_20261016T171003/camera_metadata.txt",
+    "--metadata-format",
+    "txt"
+  ],
+  "duration_seconds": 900.0,
+  "imu_rate_hz": 104.0,
+  "camera_fps": 30.0,
+  "sync_cue_mono_ns": 449663470073,
+  "camera_metadata_file": "camera_metadata.txt",
+  "imu_config": {
+    "who_am_i": "0x70",
+    "accel_range_g": 8,
+    "gyro_range_dps": 1000,
+    "dlpf_cfg": 3,
+    "gyro_bandwidth_hz": 41,
+    "accel_bandwidth_hz": 44.8,
+    "group_delay_ms": 5.39
+  },
+  "imu_group_delay_ms": 5.39,
+  "imu_timestamp": "midpoint of the I2C register read",
+  "imu_calibration": {
+    "status": "SUCCESSFUL",
+    "problems": [],
+    "warnings": [
+      "vehicle moved during the start-of-run still capture; gyro bias taken from the file and mounting orientation is unreliable"
+    ],
+    "max_residual_mg": 6.29,
+    "file": "/home/esw/esw-m26-46_technomagic/Code/DataCollector/imu_calibration.json",
+    "method": "six_position",
+    "created_utc": "2026-10-15T09:43:58+00:00",
+    "accel_bias_g": [
+      0.010230712890624993,
+      -0.003048706054687489,
+      0.0622860717773438
+    ],
+    "accel_scale": [
+      0.994508056640625,
+      0.997486572265625,
+      1.0167971801757814
+    ],
+    "file_gyro_bias_dps": [
+      5.104852642276422,
+      1.261814024390244,
+      -1.1115853658536585
+    ],
+    "runtime": {
+      "still_seconds": 3.0,
+      "is_still": false,
+      "gyro_std_dps": [
+        12.9237,
+        8.4494,
+        7.4321
+      ],
+      "accel_std_g": [
+        0.62391,
+        0.35936,
+        1.24115
+      ],
+      "temperature_c": 35.49,
+      "gravity_vector_g": [
+        -1.49886,
+        0.79676,
+        2.83556
+      ],
+      "gravity_norm_g": 3.30482,
+      "gyro_bias_source": "calibration_file",
+      "gyro_bias_dps": [
+        5.10485,
+        1.26181,
+        -1.11159
+      ]
+    }
+  },
+  "system_health_file": "health.csv",
+  "rpi_health_at_start": {
+    "cpu_temp_c": 50.147,
+    "max_cpu_temp_c": 50.147,
+    "cpu_freq_mhz": 800.0,
+    "throttled_hex": "0x50000",
+    "throttled_seen_hex": "0x50005",
+    "status": "since boot: under-voltage, throttling",
+    "run_summary": "during run: UNDER-VOLTAGE, THROTTLED"
+  },
+  "note": "IMU samples are periodic on monotonic clock; GPS is logged with arrival times and snapshotted per IMU row."
+}

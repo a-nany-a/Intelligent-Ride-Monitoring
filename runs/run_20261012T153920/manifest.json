@@ -1,0 +1,94 @@
+{
+  "timebase": "monotonic_ns",
+  "origin_mono_ns": 4982477525940,
+  "origin_utc": "2026-10-12T10:09:23.848232+00:00",
+  "camera_command_launch_mono_ns": 4982476057865,
+  "camera_pts_units": "milliseconds relative to first encoded frame (rpicam timecode format v2)",
+  "camera_command": [
+    "/usr/bin/rpicam-vid",
+    "--nopreview",
+    "--codec",
+    "h264",
+    "--inline",
+    "--width",
+    "1920",
+    "--height",
+    "1080",
+    "--framerate",
+    "30.0",
+    "--timeout",
+    "900000",
+    "--save-pts",
+    "runs/run_20261012T153920/camera.pts",
+    "--output",
+    "runs/run_20261012T153920/camera.h264",
+    "--metadata",
+    "runs/run_20261012T153920/camera_metadata.txt",
+    "--metadata-format",
+    "txt"
+  ],
+  "duration_seconds": 900.0,
+  "imu_rate_hz": 104.0,
+  "camera_fps": 30.0,
+  "sync_cue_mono_ns": 4992477525940,
+  "camera_metadata_file": "camera_metadata.txt",
+  "imu_config": {
+    "who_am_i": "0x70",
+    "accel_range_g": 8,
+    "gyro_range_dps": 1000,
+    "dlpf_cfg": 3,
+    "gyro_bandwidth_hz": 41,
+    "accel_bandwidth_hz": 44.8,
+    "group_delay_ms": 5.39
+  },
+  "imu_group_delay_ms": 5.39,
+  "imu_timestamp": "midpoint of the I2C register read",
+  "imu_calibration": {
+    "file": null,
+    "method": "uncalibrated",
+    "created_utc": "",
+    "accel_bias_g": [
+      0.0,
+      0.0,
+      0.0
+    ],
+    "accel_scale": [
+      1.0,
+      1.0,
+      1.0
+    ],
+    "file_gyro_bias_dps": [
+      0.0,
+      0.0,
+      0.0
+    ],
+    "runtime": {
+      "still_seconds": 3.0,
+      "is_still": true,
+      "gyro_std_dps": [
+        1.3512,
+        0.8532,
+        0.289
+      ],
+      "accel_std_g": [
+        0.00142,
+        0.00163,
+        0.00289
+      ],
+      "temperature_c": 33.28,
+      "gravity_vector_g": [
+        0.95148,
+        -0.11112,
+        0.39305
+      ],
+      "gravity_norm_g": 1.03544,
+      "gyro_bias_source": "runtime_stationary_capture",
+      "gyro_bias_dps": [
+        5.1936,
+        1.20925,
+        -1.04065
+      ]
+    }
+  },
+  "note": "IMU samples are periodic on monotonic clock; GPS is logged with arrival times and snapshotted per IMU row."
+}
