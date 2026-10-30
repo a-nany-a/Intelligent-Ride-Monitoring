@@ -1,0 +1,54 @@
+{
+  "generated_utc": "2026-10-29T05:02:05+00:00",
+  "processor": "sync_processor.py v2",
+  "camera_timing": {
+    "method": "invalid_camera_pts",
+    "frames": 1261
+  },
+  "imu": {
+    "samples": 6344,
+    "duration_s": 60.987,
+    "mean_period_ms": 9.6148,
+    "period_jitter_std_ms": 0.1899,
+    "max_gap_ms": 11.353,
+    "stalls_over_30ms": 0,
+    "group_delay_ms_removed": 5.39,
+    "failed_reads_held": 222
+  },
+  "gps": {
+    "fixes": 62,
+    "latency_source": "measured_per_fix (arrival_utc - nmea_utc)",
+    "latency_median_ms": 118.3
+  },
+  "imu_calibration": {
+    "status": "SUCCESSFUL",
+    "problems": [],
+    "warnings": [
+      "vehicle moved during the start-of-run still capture; gyro bias taken from the file and mounting orientation is unreliable"
+    ],
+    "max_residual_mg": 6.29,
+    "file": "/home/esw/esw-m26-46_technomagic/Code/DataCollector/imu_calibration.json"
+  },
+  "rpi_health": {
+    "samples": 66,
+    "cpu_temp_start_c": 47.7,
+    "cpu_temp_max_c": 50.6,
+    "cpu_temp_end_c": 48.7,
+    "seconds_under_voltage": 64,
+    "seconds_throttled": 64
+  },
+  "vehicle_frame": {
+    "moving_seconds": 6.5,
+    "up_source": "whole_run_mean (rough)",
+    "gravity_norm_g": 4.0919,
+    "mount_tilt_from_sensor_z_deg": 29.71,
+    "forward_rejected": "only 6 s above 5 km/h with a GPS fix (need 30 s)",
+    "method": "up only",
+    "up_in_sensor_axes": [
+      -0.4434,
+      0.2213,
+      0.8686
+    ],
+    "forward_in_sensor_axes": null
+  }
+}

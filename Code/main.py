@@ -1,0 +1,338 @@
+import argparse
+import csv
+import json
+import os
+import sys
+import time
+from pathlib import Path
+
+# Add project root to path
+PROJECT_ROOT = Path(__file__).resolve().parent
+if str(PROJECT_ROOT) not in sys.path:
+    sys.path.insert(0, str(PROJECT_ROOT))
+
+import cv2
+import numpy as np
+
+from config import (
+    DEFAULT_MOTION_FPS,
+    DEFAULT_OBJECT_FPS,
+    OUTPUTS_DIR,
+    YOLO_MODEL_PATH
+)
+from src.video_loader import VideoLoader
+from src.frame_extractor import FrameExtractor
+from src.visual_motion import VisualMotionAnalyzer
+from src.turn_detector import TurnDetector
+from src.stop_detector import StopDetector
+from src.speed_bump_detector import SpeedBumpDetector
+from src.event_merger import EventMerger
+from src.object_detector import ObjectDetector
+from src.object_tracker import ObjectTracker
+
+
+def parse_args():
+    parser = argparse.ArgumentParser(
+        description="General-purpose video event and road object detection pipeline."
+    )
+    parser.add_argument(
+        "--video",
+        type=str,
+        default="camera.h264",
+        help="Path to input video (.h264, .mp4, .mkv, etc.)"
+    )
+    parser.add_argument(
+        "--fps",
+        type=float,
+        default=None,
+        help="Optional override for video FPS (defaults to probed metadata)"
+    )
+    parser.add_argument(
+        "--motion-fps",
+        type=float,
+        default=DEFAULT_MOTION_FPS,
+        help=f"Sampling FPS for optical flow and motion dynamics (default: {DEFAULT_MOTION_FPS})"
+    )
+    parser.add_argument(
+        "--object-fps",
+        type=float,
+        default=DEFAULT_OBJECT_FPS,
+        help=f"Sampling FPS for YOLO object detection (default: {DEFAULT_OBJECT_FPS})"
+    )
+    parser.add_argument(
+        "--output-dir",
+        type=str,
+        default=str(OUTPUTS_DIR),
+        help="Directory to save output CSVs, JSON, and annotated video"
+    )
+    parser.add_argument(
+        "--max-seconds",
+        type=float,
+        default=None,
+        help="Optional limit on video duration to process"
+    )
+    parser.add_argument(
+        "--render-video",
+        action="store_true",
+        help="Render annotated video with event banners and tracked object bounding boxes"
+    )
+    return parser.parse_args()
+
+
+def run_pipeline(video_path, fps=None, motion_fps=10.0, object_fps=2.0, output_dir="outputs", max_seconds=None, render_video=False):
+    out_dir = Path(output_dir)
+    out_dir.mkdir(parents=True, exist_ok=True)
+
+    print("=" * 65)
+    print("🚗 ROAD VIDEO EVENT DETECTION & MULTI-OBJECT PIPELINE")
+    print("=" * 65)
+
+    # 1. Video Loading & Specifications
+    loader = VideoLoader(video_path, override_fps=fps)
+    res_w, res_h = loader.resolution
+    print(f"Video Source: {video_path}")
+    print(f"Format:       {res_w}x{res_h} @ {loader.fps:.1f} FPS")
+
+    # 2. Extractors & Analyzers
+    motion_extractor = FrameExtractor(loader, target_fps=motion_fps)
+    motion_analyzer = VisualMotionAnalyzer()
+    turn_detector = TurnDetector()
+    stop_detector = StopDetector()
+    bump_detector = SpeedBumpDetector()
+    event_merger = EventMerger()
+
+    print(f"Sampling:     Motion @ {motion_extractor.actual_sampled_fps:.1f} FPS")
+
+    # 3. Stage 1: Visual Motion Analysis
+    print("\n[Stage 1/3] Extracting optical flow & camera dynamics...")
+    start_time = time.time()
+
+    prev_gray = None
+    prev_t = None
+    motion_records = []
+    total_processed_time = 0.0
+
+    for t, f_idx, frame in motion_extractor.stream_frames(max_seconds=max_seconds):
+        gray = motion_analyzer.preprocess(frame)
+        if prev_gray is not None:
+            dt = t - prev_t
+            rec = motion_analyzer.compute_step(prev_gray, gray, dt)
+            rec["timestamp"] = round(t, 2)
+            rec["frame_idx"] = f_idx
+            motion_records.append(rec)
+            total_processed_time = t
+
+        prev_gray = gray
+        prev_t = t
+
+    motion_elapsed = time.time() - start_time
+    print(f"✓ Analyzed {len(motion_records)} temporal steps ({total_processed_time:.1f}s of video) in {motion_elapsed:.1f}s.")
+
+    # 4. Stage 2: Event Detection (Turn, Stop, Bump, Merge)
+    print("\n[Stage 2/3] Detecting driving events across temporal timeline...")
+    stops = stop_detector.detect_stops(motion_records)
+    turns = turn_detector.detect_turns(motion_records)
+    bumps = bump_detector.detect_speed_bumps(motion_records)
+
+    raw_events = stops + turns + bumps
+    final_events = event_merger.merge_and_fill(raw_events, total_processed_time, motion_records)
+
+    print(f"✓ Events detected: {len(final_events)}")
+    for ev in final_events:
+        print(f"  • {ev['label']:<10} [{ev['start_time']:6.1f}s -> {ev['end_time']:6.1f}s] "
+              f"(conf: {ev['confidence']:.2f}) - {ev['visual_evidence']}")
+
+    # 5. Stage 3: Object Detection & Tracking
+    print("\n[Stage 3/3] Running YOLO object detection and tracking...")
+    obj_extractor = FrameExtractor(loader, target_fps=object_fps)
+    detector = ObjectDetector(model_path=YOLO_MODEL_PATH)
+    tracker = ObjectTracker()
+
+    tracked_objects = []
+    obj_start = time.time()
+
+    for t, f_idx, frame in obj_extractor.stream_frames(max_seconds=max_seconds):
+        dets = detector.detect_frame(frame, timestamp=t)
+        tracked = tracker.update(dets)
+        tracked_objects.extend(tracked)
+
+    obj_elapsed = time.time() - obj_start
+    print(f"✓ Tracked {len(tracked_objects)} object instances across time in {obj_elapsed:.1f}s.")
+
+    # 6. Save Outputs
+    events_json_path = out_dir / "events.json"
+    with open(events_json_path, "w") as f:
+        json.dump(final_events, f, indent=4)
+
+    events_csv_path = out_dir / "events.csv"
+    with open(events_csv_path, "w", newline="") as f:
+        writer = csv.DictWriter(
+            f,
+            fieldnames=["label", "start_time", "end_time", "duration", "confidence", "visual_evidence"]
+        )
+        writer.writeheader()
+        for ev in final_events:
+            writer.writerow({
+                "label": ev["label"],
+                "start_time": ev["start_time"],
+                "end_time": ev["end_time"],
+                "duration": ev.get("duration", round(ev["end_time"] - ev["start_time"], 2)),
+                "confidence": ev["confidence"],
+                "visual_evidence": ev["visual_evidence"]
+            })
+
+    objects_csv_path = out_dir / "objects.csv"
+    with open(objects_csv_path, "w", newline="") as f:
+        writer = csv.DictWriter(
+            f,
+            fieldnames=["timestamp", "track_id", "label", "confidence", "x1", "y1", "x2", "y2"]
+        )
+        writer.writeheader()
+        for obj in tracked_objects:
+            box = obj.get("box", [0, 0, 0, 0])
+            writer.writerow({
+                "timestamp": obj["timestamp"],
+                "track_id": obj.get("track_id", -1),
+                "label": obj["label"],
+                "confidence": obj["confidence"],
+                "x1": box[0],
+                "y1": box[1],
+                "x2": box[2],
+                "y2": box[3]
+            })
+
+    # Also duplicate into Code root for compatibility with existing tests
+    with open(PROJECT_ROOT / "events.json", "w") as f:
+        json.dump(final_events, f, indent=4)
+    with open(PROJECT_ROOT / "events.csv", "w", newline="") as f:
+        writer = csv.DictWriter(
+            f,
+            fieldnames=["label", "start_time", "end_time", "duration", "confidence", "visual_evidence"]
+        )
+        writer.writeheader()
+        for ev in final_events:
+            writer.writerow({
+                "label": ev["label"],
+                "start_time": ev["start_time"],
+                "end_time": ev["end_time"],
+                "duration": ev.get("duration", round(ev["end_time"] - ev["start_time"], 2)),
+                "confidence": ev["confidence"],
+                "visual_evidence": ev["visual_evidence"]
+            })
+
+    print("\n" + "=" * 65)
+    print("📊 EXECUTION SUMMARY & ARTIFACTS GENERATED")
+    print("=" * 65)
+    print(f"Saved: {events_json_path}")
+    print(f"Saved: {events_csv_path}")
+    print(f"Saved: {objects_csv_path}")
+
+    # Optional Video Annotation
+    if render_video:
+        print("\nRendering annotated video...")
+        render_annotated_video(loader, final_events, tracked_objects, out_dir / "annotated.mp4", max_seconds)
+
+    print("\nPipeline finished successfully! ✨")
+
+
+def render_annotated_video(loader, events, tracked_objects, out_path, max_seconds=None):
+    """
+    Renders an annotated output MP4 overlaying detected events and object boxes.
+    """
+    cap = loader.open()
+    fps = loader.fps
+    w, h = loader.resolution
+    fourcc = cv2.VideoWriter_fourcc(*'mp4v')
+    out = cv2.VideoWriter(str(out_path), fourcc, fps, (w, h))
+
+    # Index tracked objects by frame timestamp bucket (approx 0.5s)
+    obj_by_time = {}
+    for obj in tracked_objects:
+        t_key = round(obj["timestamp"], 1)
+        obj_by_time.setdefault(t_key, []).append(obj)
+
+    frame_idx = 0
+    while cap.isOpened():
+        ret, frame = cap.read()
+        if not ret:
+            break
+
+        t = frame_idx / fps
+        if max_seconds and t > max_seconds:
+            break
+
+        # Find active event
+        active_event = None
+        for ev in events:
+            if ev["start_time"] <= t <= ev["end_time"]:
+                active_event = ev
+                break
+
+        # Overlay Event HUD Banner
+        label = active_event["label"] if active_event else "UNKNOWN"
+        color = (0, 255, 0)
+        if label == "STOP":
+            color = (0, 0, 255)
+        elif label == "SPEED_BUMP":
+            color = (0, 215, 255)
+        elif label == "U_TURN":
+            color = (255, 0, 128)
+        elif "TURN" in label or label in ("LEFT", "RIGHT"):
+            color = (255, 165, 0)
+
+        # Top banner
+        cv2.rectangle(frame, (20, 20), (520, 90), (0, 0, 0), -1)
+        cv2.rectangle(frame, (20, 20), (520, 90), color, 3)
+        cv2.putText(
+            frame,
+            f"EVENT: {label}",
+            (35, 65),
+            cv2.FONT_HERSHEY_SIMPLEX,
+            1.2,
+            color,
+            3
+        )
+        cv2.putText(
+            frame,
+            f"Time: {t:5.1f}s",
+            (380, 65),
+            cv2.FONT_HERSHEY_SIMPLEX,
+            0.8,
+            (255, 255, 255),
+            2
+        )
+
+        # Draw objects near this timestamp
+        t_key = round(t, 1)
+        for obj in obj_by_time.get(t_key, []):
+            x1, y1, x2, y2 = map(int, obj["box"])
+            cv2.rectangle(frame, (x1, y1), (x2, y2), (0, 255, 255), 2)
+            cv2.putText(
+                frame,
+                f"{obj['label']} #{obj.get('track_id', '')}",
+                (x1, max(20, y1 - 8)),
+                cv2.FONT_HERSHEY_SIMPLEX,
+                0.6,
+                (0, 255, 255),
+                2
+            )
+
+        out.write(frame)
+        frame_idx += 1
+
+    cap.release()
+    out.release()
+    print(f"✓ Saved annotated video to {out_path}")
+
+
+if __name__ == "__main__":
+    args = parse_args()
+    run_pipeline(
+        video_path=args.video,
+        fps=args.fps,
+        motion_fps=args.motion_fps,
+        object_fps=args.object_fps,
+        output_dir=args.output_dir,
+        max_seconds=args.max_seconds,
+        render_video=args.render_video
+    )
