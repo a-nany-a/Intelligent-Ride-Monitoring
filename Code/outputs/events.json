@@ -2,10 +2,18 @@
     {
         "label": "STOP",
         "start_time": 0.3,
-        "end_time": 7.8,
-        "duration": 7.5,
+        "end_time": 3.9,
+        "duration": 3.6,
         "confidence": 0.92,
         "visual_evidence": "Zero or near-zero scene optical flow sustained for 3.6s (avg flow: 0.07px)."
+    },
+    {
+        "label": "STOP",
+        "start_time": 4.2,
+        "end_time": 7.8,
+        "duration": 3.6,
+        "confidence": 0.9,
+        "visual_evidence": "Zero or near-zero scene optical flow sustained for 3.6s (avg flow: 0.08px)."
     },
     {
         "label": "STRAIGHT",
@@ -26,99 +34,215 @@
     {
         "label": "STRAIGHT",
         "start_time": 25.5,
-        "end_time": 49.8,
-        "duration": 24.3,
+        "end_time": 36.0,
+        "duration": 10.5,
         "confidence": 0.92,
-        "visual_evidence": "Forward translation with stable heading maintained for 24.3s."
+        "visual_evidence": "Forward translation with stable heading maintained for 10.5s."
     },
     {
         "label": "SPEED_BUMP",
-        "start_time": 49.8,
-        "end_time": 51.1,
-        "duration": 1.3,
-        "confidence": 0.85,
-        "visual_evidence": "Short vertical pitch transient followed by direction reversal. Peak rate: 33.0 deg/s."
+        "start_time": 36.0,
+        "end_time": 36.9,
+        "duration": 0.9,
+        "peak_time": 36.4,
+        "confidence": 0.78,
+        "visual_evidence": "Biphasic vertical pitch oscillation (peak-to-peak rate 11.9\u00b0/s, vertical shift 10.4px) across road surface indicative of axle crossing speed bump."
     },
     {
         "label": "STRAIGHT",
-        "start_time": 51.1,
-        "end_time": 60.2,
-        "duration": 9.1,
+        "start_time": 36.9,
+        "end_time": 39.2,
+        "duration": 2.3,
         "confidence": 0.92,
-        "visual_evidence": "Forward translation with stable heading maintained for 9.1s."
+        "visual_evidence": "Forward translation with stable heading maintained for 2.3s."
+    },
+    {
+        "label": "SPEED_BUMP",
+        "start_time": 39.2,
+        "end_time": 40.7,
+        "duration": 1.5,
+        "peak_time": 39.7,
+        "confidence": 0.79,
+        "visual_evidence": "Biphasic vertical pitch oscillation (peak-to-peak rate 12.9\u00b0/s, vertical shift 11.1px) across road surface indicative of axle crossing speed bump."
+    },
+    {
+        "label": "SPEED_BUMP",
+        "start_time": 42.0,
+        "end_time": 43.4,
+        "duration": 1.4,
+        "peak_time": 42.4,
+        "confidence": 0.76,
+        "visual_evidence": "Biphasic vertical pitch oscillation (peak-to-peak rate 10.1\u00b0/s, vertical shift 6.3px) across road surface indicative of axle crossing speed bump."
+    },
+    {
+        "label": "STRAIGHT",
+        "start_time": 43.4,
+        "end_time": 49.7,
+        "duration": 6.3,
+        "confidence": 0.92,
+        "visual_evidence": "Forward translation with stable heading maintained for 6.3s."
+    },
+    {
+        "label": "SPEED_BUMP",
+        "start_time": 49.7,
+        "end_time": 52.2,
+        "duration": 2.5,
+        "peak_time": 50.4,
+        "confidence": 0.95,
+        "visual_evidence": "Biphasic vertical pitch oscillation (peak-to-peak rate 47.0\u00b0/s, vertical shift 19.7px) across road surface indicative of axle crossing speed bump."
+    },
+    {
+        "label": "SPEED_BUMP",
+        "start_time": 53.7,
+        "end_time": 56.2,
+        "duration": 2.5,
+        "peak_time": 54.1,
+        "confidence": 0.94,
+        "visual_evidence": "Biphasic vertical pitch oscillation (peak-to-peak rate 23.9\u00b0/s, vertical shift 14.5px) across road surface indicative of axle crossing speed bump."
+    },
+    {
+        "label": "SPEED_BUMP",
+        "start_time": 57.2,
+        "end_time": 59.7,
+        "duration": 2.5,
+        "peak_time": 59.5,
+        "confidence": 0.9,
+        "visual_evidence": "Biphasic vertical pitch oscillation (peak-to-peak rate 20.5\u00b0/s, vertical shift 11.1px) across road surface indicative of axle crossing speed bump."
     },
     {
         "label": "U_TURN",
-        "start_time": 60.2,
-        "end_time": 65.7,
-        "duration": 5.5,
-        "accumulated_degrees": -117.6,
-        "confidence": 0.95,
-        "visual_evidence": "Sustained visual scene rotation of -117.6\u00b0 (right-handed) over 5.5s indicating reversal of travel direction."
+        "start_time": 61.1,
+        "end_time": 66.8,
+        "duration": 5.7,
+        "accumulated_degrees": -110.1,
+        "confidence": 0.89,
+        "visual_evidence": "Sustained visual scene rotation of -110.1\u00b0 (right-handed) over 5.7s with peak yaw rate 43.3\u00b0/s indicating complete heading reversal."
     },
     {
         "label": "STRAIGHT",
-        "start_time": 65.7,
-        "end_time": 73.0,
-        "duration": 7.3,
+        "start_time": 66.8,
+        "end_time": 69.5,
+        "duration": 2.7,
         "confidence": 0.92,
-        "visual_evidence": "Forward translation with stable heading maintained for 7.3s."
+        "visual_evidence": "Forward translation with stable heading maintained for 2.7s."
     },
     {
         "label": "SPEED_BUMP",
-        "start_time": 73.0,
-        "end_time": 75.6,
-        "duration": 2.6,
-        "confidence": 0.85,
-        "visual_evidence": "Short vertical pitch transient followed by direction reversal. Peak rate: 40.5 deg/s."
-    },
-    {
-        "label": "STRAIGHT",
-        "start_time": 75.6,
-        "end_time": 89.2,
-        "duration": 13.6,
-        "confidence": 0.92,
-        "visual_evidence": "Forward translation with stable heading maintained for 13.6s."
-    },
-    {
-        "label": "SPEED_BUMP",
-        "start_time": 89.2,
-        "end_time": 92.5,
-        "duration": 3.3,
-        "confidence": 0.85,
-        "visual_evidence": "Short vertical pitch transient followed by direction reversal. Peak rate: 37.5 deg/s."
-    },
-    {
-        "label": "RIGHT",
-        "start_time": 91.9,
-        "end_time": 96.1,
-        "duration": 4.2,
-        "accumulated_degrees": -101.9,
-        "confidence": 0.95,
-        "visual_evidence": "Road trajectory and camera viewpoint rotated -101.9\u00b0 to the right over 4.2s (peak yaw rate 48.6\u00b0/s)."
-    },
-    {
-        "label": "SPEED_BUMP",
-        "start_time": 96.3,
-        "end_time": 98.2,
+        "start_time": 69.5,
+        "end_time": 71.4,
         "duration": 1.9,
-        "confidence": 0.79,
-        "visual_evidence": "Short vertical pitch transient followed by direction reversal. Peak rate: 12.2 deg/s."
+        "peak_time": 70.6,
+        "confidence": 0.92,
+        "visual_evidence": "Biphasic vertical pitch oscillation (peak-to-peak rate 22.3\u00b0/s, vertical shift 17.3px) across road surface indicative of axle crossing speed bump."
     },
     {
         "label": "STRAIGHT",
-        "start_time": 98.2,
-        "end_time": 102.6,
-        "duration": 4.4,
+        "start_time": 71.4,
+        "end_time": 74.0,
+        "duration": 2.6,
         "confidence": 0.92,
-        "visual_evidence": "Forward translation with stable heading maintained for 4.4s."
+        "visual_evidence": "Forward translation with stable heading maintained for 2.6s."
+    },
+    {
+        "label": "SPEED_BUMP",
+        "start_time": 74.0,
+        "end_time": 74.9,
+        "duration": 0.9,
+        "peak_time": 74.4,
+        "confidence": 0.95,
+        "visual_evidence": "Biphasic vertical pitch oscillation (peak-to-peak rate 35.7\u00b0/s, vertical shift 11.7px) across road surface indicative of axle crossing speed bump."
+    },
+    {
+        "label": "STRAIGHT",
+        "start_time": 74.9,
+        "end_time": 78.3,
+        "duration": 3.4,
+        "confidence": 0.92,
+        "visual_evidence": "Forward translation with stable heading maintained for 3.4s."
+    },
+    {
+        "label": "SPEED_BUMP",
+        "start_time": 78.3,
+        "end_time": 80.8,
+        "duration": 2.5,
+        "peak_time": 78.7,
+        "confidence": 0.85,
+        "visual_evidence": "Biphasic vertical pitch oscillation (peak-to-peak rate 16.7\u00b0/s, vertical shift 10.9px) across road surface indicative of axle crossing speed bump."
+    },
+    {
+        "label": "SPEED_BUMP",
+        "start_time": 81.1,
+        "end_time": 82.0,
+        "duration": 0.9,
+        "peak_time": 81.5,
+        "confidence": 0.77,
+        "visual_evidence": "Biphasic vertical pitch oscillation (peak-to-peak rate 10.6\u00b0/s, vertical shift 8.2px) across road surface indicative of axle crossing speed bump."
+    },
+    {
+        "label": "STRAIGHT",
+        "start_time": 82.0,
+        "end_time": 84.2,
+        "duration": 2.2,
+        "confidence": 0.92,
+        "visual_evidence": "Forward translation with stable heading maintained for 2.2s."
+    },
+    {
+        "label": "SPEED_BUMP",
+        "start_time": 84.2,
+        "end_time": 85.6,
+        "duration": 1.4,
+        "peak_time": 85.0,
+        "confidence": 0.87,
+        "visual_evidence": "Biphasic vertical pitch oscillation (peak-to-peak rate 18.3\u00b0/s, vertical shift 10.9px) across road surface indicative of axle crossing speed bump."
+    },
+    {
+        "label": "SPEED_BUMP",
+        "start_time": 87.1,
+        "end_time": 89.6,
+        "duration": 2.5,
+        "peak_time": 89.2,
+        "confidence": 0.87,
+        "visual_evidence": "Biphasic vertical pitch oscillation (peak-to-peak rate 18.2\u00b0/s, vertical shift 11.7px) across road surface indicative of axle crossing speed bump."
+    },
+    {
+        "label": "STRAIGHT",
+        "start_time": 89.6,
+        "end_time": 92.5,
+        "duration": 2.9,
+        "confidence": 0.92,
+        "visual_evidence": "Forward translation with stable heading maintained for 2.9s."
+    },
+    {
+        "label": "U_TURN",
+        "start_time": 92.5,
+        "end_time": 100.1,
+        "duration": 7.6,
+        "accumulated_degrees": -95.7,
+        "confidence": 0.83,
+        "visual_evidence": "Sustained visual scene rotation of -95.7\u00b0 (right-handed) over 7.6s with peak yaw rate 48.6\u00b0/s indicating complete heading reversal."
+    },
+    {
+        "label": "STRAIGHT",
+        "start_time": 100.1,
+        "end_time": 102.6,
+        "duration": 2.5,
+        "confidence": 0.92,
+        "visual_evidence": "Forward translation with stable heading maintained for 2.5s."
     },
     {
         "label": "STOP",
         "start_time": 102.6,
-        "end_time": 110.5,
-        "duration": 7.9,
-        "confidence": 0.91,
+        "end_time": 104.6,
+        "duration": 2.0,
+        "confidence": 0.85,
         "visual_evidence": "Zero or near-zero scene optical flow sustained for 2.0s (avg flow: 0.13px)."
+    },
+    {
+        "label": "STOP",
+        "start_time": 104.7,
+        "end_time": 110.5,
+        "duration": 5.8,
+        "confidence": 0.91,
+        "visual_evidence": "Zero or near-zero scene optical flow sustained for 5.8s to end of recording (avg flow: 0.08px)."
     }
 ]

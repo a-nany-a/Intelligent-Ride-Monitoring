@@ -1,90 +1,145 @@
 class EventMerger:
     """
     Harmonizes, deduplicates, and compiles temporal events from
-    different detectors into a coherent chronological timeline.
+    different detectors into a clean, coherent chronological timeline.
     """
     def __init__(self, min_straight_duration=2.0):
         self.min_straight_duration = min_straight_duration
 
     def merge_and_fill(self, raw_events, total_duration, motion_records=None):
         """
-        Merges overlapping events according to priority, removes brief anomalies,
-        and synthesizes STRAIGHT intervals for forward travel.
+        Merges overlapping events according to strict physical precedence:
+        1. U_TURN suppresses any turns or speed bumps inside its window.
+        2. STOP suppresses any motion events inside its window.
+        3. SPEED_BUMP events are preserved as discrete physical crossings.
+        4. STRAIGHT intervals fill the forward driving gaps.
         """
-        # Sort events by start time
-        sorted_events = sorted(raw_events, key=lambda e: (e["start_time"], e["end_time"]))
+        if not raw_events:
+            return [{
+                "label": "STRAIGHT",
+                "start_time": 0.0,
+                "end_time": round(total_duration, 2),
+                "duration": round(total_duration, 2),
+                "confidence": 0.90,
+                "visual_evidence": "Forward translation maintained across entire recording."
+            }]
 
-        # Filter out turns that occur strictly during stops
-        stop_intervals = [
-            (e["start_time"], e["end_time"]) for e in sorted_events if e["label"] == "STOP"
-        ]
+        # 1. Separate by event type
+        uturns = [e for e in raw_events if e["label"] == "U_TURN"]
+        stops = [e for e in raw_events if e["label"] == "STOP"]
+        turns = [e for e in raw_events if e["label"] in ("LEFT", "RIGHT")]
+        bumps = [e for e in raw_events if e["label"] == "SPEED_BUMP"]
 
-        filtered = []
-        for e in sorted_events:
-            if e["label"] in ("LEFT", "RIGHT", "U_TURN"):
-                # Check if turn is fully inside a stop
-                inside_stop = any(
-                    (e["start_time"] >= s - 0.5 and e["end_time"] <= end + 0.5)
-                    for s, end in stop_intervals
-                )
-                if not inside_stop:
-                    filtered.append(e)
-            else:
-                filtered.append(e)
+        # 2. Filter turns & bumps that fall inside U-turns
+        valid_turns = []
+        for t in turns:
+            inside_uturn = any(
+                (t["start_time"] >= u["start_time"] - 1.0 and t["end_time"] <= u["end_time"] + 1.0)
+                for u in uturns
+            )
+            inside_stop = any(
+                (t["start_time"] >= s["start_time"] - 0.5 and t["end_time"] <= s["end_time"] + 0.5)
+                for s in stops
+            )
+            if not inside_uturn and not inside_stop:
+                valid_turns.append(t)
 
-        # Merge contiguous events with identical labels
-        merged = []
-        for e in filtered:
-            if not merged:
-                merged.append(dict(e))
-                continue
+        valid_bumps = []
+        for b in bumps:
+            inside_uturn = any(
+                (b["start_time"] >= u["start_time"] - 1.0 and b["end_time"] <= u["end_time"] + 1.0)
+                for u in uturns
+            )
+            inside_stop = any(
+                (b["start_time"] >= s["start_time"] - 0.5 and b["end_time"] <= s["end_time"] + 0.5)
+                for s in stops
+            )
+            if not inside_uturn and not inside_stop:
+                valid_bumps.append(b)
 
-            prev = merged[-1]
-            if prev["label"] == e["label"] and (e["start_time"] - prev["end_time"]) <= 1.0:
-                # Merge into previous event
-                prev["end_time"] = max(prev["end_time"], e["end_time"])
-                prev["duration"] = round(prev["end_time"] - prev["start_time"], 2)
-                prev["confidence"] = round(max(prev["confidence"], e["confidence"]), 2)
-            else:
-                merged.append(dict(e))
+        # 3. Combine major maneuver events (stops, uturns, turns)
+        major_events = sorted(stops + uturns + valid_turns, key=lambda e: e["start_time"])
 
-        # Fill in STRAIGHT events between maneuvers
-        final_timeline = []
+        # 4. Synthesize timeline with STRAIGHT fills and discrete SPEED_BUMP events
+        # SPEED_BUMPs are point/short events that happen during forward travel (or straight segments)
+        timeline = []
         curr_t = 0.0
 
-        for e in merged:
-            start_t = e["start_time"]
-            gap = start_t - curr_t
+        for me in major_events:
+            gap_start = curr_t
+            gap_end = me["start_time"]
 
-            if gap >= self.min_straight_duration:
-                final_timeline.append({
+            # Check for speed bumps inside this gap
+            bumps_in_gap = [
+                b for b in valid_bumps
+                if b["start_time"] >= gap_start - 0.2 and b["end_time"] <= gap_end + 0.2
+            ]
+            bumps_in_gap.sort(key=lambda b: b["start_time"])
+
+            # Interleave straight intervals with speed bumps
+            gap_curr = gap_start
+            for bump in bumps_in_gap:
+                straight_len = bump["start_time"] - gap_curr
+                if straight_len >= self.min_straight_duration:
+                    timeline.append({
+                        "label": "STRAIGHT",
+                        "start_time": round(gap_curr, 2),
+                        "end_time": round(bump["start_time"], 2),
+                        "duration": round(straight_len, 2),
+                        "confidence": 0.92,
+                        "visual_evidence": f"Forward translation with stable heading maintained for {straight_len:.1f}s."
+                    })
+                timeline.append(bump)
+                gap_curr = max(gap_curr, bump["end_time"])
+
+            # Remaining straight segment before the major event
+            remaining_gap = gap_end - gap_curr
+            if remaining_gap >= self.min_straight_duration:
+                timeline.append({
                     "label": "STRAIGHT",
-                    "start_time": round(curr_t, 2),
-                    "end_time": round(start_t, 2),
-                    "duration": round(gap, 2),
+                    "start_time": round(gap_curr, 2),
+                    "end_time": round(gap_end, 2),
+                    "duration": round(remaining_gap, 2),
                     "confidence": 0.92,
-                    "visual_evidence": (
-                        f"Forward translation with stable heading maintained for {gap:.1f}s."
-                    )
+                    "visual_evidence": f"Forward translation with stable heading maintained for {remaining_gap:.1f}s."
                 })
 
-            final_timeline.append(e)
-            curr_t = max(curr_t, e["end_time"])
+            timeline.append(me)
+            curr_t = max(curr_t, me["end_time"])
 
-        # Remaining tail interval to end of recording
-        if (total_duration - curr_t) >= self.min_straight_duration:
-            final_timeline.append({
-                "label": "STRAIGHT",
-                "start_time": round(curr_t, 2),
-                "end_time": round(total_duration, 2),
-                "duration": round(total_duration - curr_t, 2),
-                "confidence": 0.92,
-                "visual_evidence": (
-                    f"Forward translation with stable heading maintained for {total_duration - curr_t:.1f}s."
-                )
-            })
+        # Handle tail segment to end of video
+        if curr_t < total_duration:
+            tail_bumps = [
+                b for b in valid_bumps
+                if b["start_time"] >= curr_t - 0.2 and b["end_time"] <= total_duration + 0.2
+            ]
+            tail_bumps.sort(key=lambda b: b["start_time"])
 
-        # Final sort by start time
-        final_timeline.sort(key=lambda x: x["start_time"])
-        return final_timeline
+            gap_curr = curr_t
+            for bump in tail_bumps:
+                straight_len = bump["start_time"] - gap_curr
+                if straight_len >= self.min_straight_duration:
+                    timeline.append({
+                        "label": "STRAIGHT",
+                        "start_time": round(gap_curr, 2),
+                        "end_time": round(bump["start_time"], 2),
+                        "duration": round(straight_len, 2),
+                        "confidence": 0.92,
+                        "visual_evidence": f"Forward translation with stable heading maintained for {straight_len:.1f}s."
+                    })
+                timeline.append(bump)
+                gap_curr = max(gap_curr, bump["end_time"])
 
+            tail_straight = total_duration - gap_curr
+            if tail_straight >= self.min_straight_duration:
+                timeline.append({
+                    "label": "STRAIGHT",
+                    "start_time": round(gap_curr, 2),
+                    "end_time": round(total_duration, 2),
+                    "duration": round(tail_straight, 2),
+                    "confidence": 0.92,
+                    "visual_evidence": f"Forward translation with stable heading maintained for {tail_straight:.1f}s."
+                })
+
+        timeline.sort(key=lambda e: (e["start_time"], e["end_time"]))
+        return timeline
