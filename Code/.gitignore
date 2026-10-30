@@ -1,6 +1,19 @@
-# Python virtual environment
+# Python virtual environments
 .venv/
+venv/
+env/
 
 # Python cache files
 __pycache__/
-*.pyc
+*.py[cod]
+
+# Environment variables / secrets
+.env
+
+# Editor settings
+.vscode/
+
+# Camera/video test files
+*.h264
+*.mp4
+*.avi
