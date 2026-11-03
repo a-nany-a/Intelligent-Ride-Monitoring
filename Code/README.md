@@ -1,12 +1,7 @@
 Comand to run the script and get the csv and annotated video 
 python3 main.py --video camera.h264 --render-video
-
-
-
-
-
-
-
+source .venv/bin/activate
+python main.py --video camera16_171847.h264 --render-video
 
 # Code Repository Guidelines
 

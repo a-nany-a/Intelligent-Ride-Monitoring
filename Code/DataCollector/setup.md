@@ -151,6 +151,23 @@ For an optional boot/service deployment template, see [`../Deployment/sensor-col
 6. `manifest.json`: Unified clock synchronization parameters and run metadata.
 7. `status.json`: Live/final run state, including collection phase, sample count, and latest GPS/camera health.
 
+### Create a timing-correct 720p review video
+
+Do this after a run has completed, on the Pi or on another machine with FFmpeg installed:
+
+```bash
+python3 Code/DataCollector/create_review_video.py runs/run_<timestamp>
+```
+
+This writes `review_720p.mkv` in that run directory. It reads, but never changes,
+`camera.h264` and `camera.pts`. The review file is variable-frame-rate: every
+displayed frame is assigned the timestamp recorded in `camera.pts`, rather than
+an assumed 30 or 60 FPS. Matroska stores packet timestamps on its 1 ms grid, so
+the result is accurate to at most 0.5 ms of the original PTS—without cumulative
+drift. If the raw video and PTS files do not contain exactly the same number of
+frames, the command stops instead of producing a potentially misaligned video.
+To replace only an existing review output, add `--overwrite`.
+
 ### 5. Multi-Modal Synchronization Verification & Post-Processing
 
 #### Automated Synchronization Processing (on any run):

@@ -1,30 +1,7 @@
 label,start_time,end_time,duration,confidence,visual_evidence
-STOP,0.3,3.9,3.6,0.92,Zero or near-zero scene optical flow sustained for 3.6s (avg flow: 0.07px).
-STOP,4.2,7.8,3.6,0.9,Zero or near-zero scene optical flow sustained for 3.6s (avg flow: 0.08px).
-STRAIGHT,7.8,17.9,10.1,0.92,Forward translation with stable heading maintained for 10.1s.
-STOP,17.9,25.5,7.6,0.87,Zero or near-zero scene optical flow sustained for 7.6s (avg flow: 0.11px).
-STRAIGHT,25.5,36.0,10.5,0.92,Forward translation with stable heading maintained for 10.5s.
-SPEED_BUMP,36.0,36.9,0.9,0.78,"Biphasic vertical pitch oscillation (peak-to-peak rate 11.9°/s, vertical shift 10.4px) across road surface indicative of axle crossing speed bump."
-STRAIGHT,36.9,39.2,2.3,0.92,Forward translation with stable heading maintained for 2.3s.
-SPEED_BUMP,39.2,40.7,1.5,0.79,"Biphasic vertical pitch oscillation (peak-to-peak rate 12.9°/s, vertical shift 11.1px) across road surface indicative of axle crossing speed bump."
-SPEED_BUMP,42.0,43.4,1.4,0.76,"Biphasic vertical pitch oscillation (peak-to-peak rate 10.1°/s, vertical shift 6.3px) across road surface indicative of axle crossing speed bump."
-STRAIGHT,43.4,49.7,6.3,0.92,Forward translation with stable heading maintained for 6.3s.
-SPEED_BUMP,49.7,52.2,2.5,0.95,"Biphasic vertical pitch oscillation (peak-to-peak rate 47.0°/s, vertical shift 19.7px) across road surface indicative of axle crossing speed bump."
-SPEED_BUMP,53.7,56.2,2.5,0.94,"Biphasic vertical pitch oscillation (peak-to-peak rate 23.9°/s, vertical shift 14.5px) across road surface indicative of axle crossing speed bump."
-SPEED_BUMP,57.2,59.7,2.5,0.9,"Biphasic vertical pitch oscillation (peak-to-peak rate 20.5°/s, vertical shift 11.1px) across road surface indicative of axle crossing speed bump."
-U_TURN,61.1,66.8,5.7,0.89,Sustained visual scene rotation of -110.1° (right-handed) over 5.7s with peak yaw rate 43.3°/s indicating complete heading reversal.
-STRAIGHT,66.8,69.5,2.7,0.92,Forward translation with stable heading maintained for 2.7s.
-SPEED_BUMP,69.5,71.4,1.9,0.92,"Biphasic vertical pitch oscillation (peak-to-peak rate 22.3°/s, vertical shift 17.3px) across road surface indicative of axle crossing speed bump."
-STRAIGHT,71.4,74.0,2.6,0.92,Forward translation with stable heading maintained for 2.6s.
-SPEED_BUMP,74.0,74.9,0.9,0.95,"Biphasic vertical pitch oscillation (peak-to-peak rate 35.7°/s, vertical shift 11.7px) across road surface indicative of axle crossing speed bump."
-STRAIGHT,74.9,78.3,3.4,0.92,Forward translation with stable heading maintained for 3.4s.
-SPEED_BUMP,78.3,80.8,2.5,0.85,"Biphasic vertical pitch oscillation (peak-to-peak rate 16.7°/s, vertical shift 10.9px) across road surface indicative of axle crossing speed bump."
-SPEED_BUMP,81.1,82.0,0.9,0.77,"Biphasic vertical pitch oscillation (peak-to-peak rate 10.6°/s, vertical shift 8.2px) across road surface indicative of axle crossing speed bump."
-STRAIGHT,82.0,84.2,2.2,0.92,Forward translation with stable heading maintained for 2.2s.
-SPEED_BUMP,84.2,85.6,1.4,0.87,"Biphasic vertical pitch oscillation (peak-to-peak rate 18.3°/s, vertical shift 10.9px) across road surface indicative of axle crossing speed bump."
-SPEED_BUMP,87.1,89.6,2.5,0.87,"Biphasic vertical pitch oscillation (peak-to-peak rate 18.2°/s, vertical shift 11.7px) across road surface indicative of axle crossing speed bump."
-STRAIGHT,89.6,92.5,2.9,0.92,Forward translation with stable heading maintained for 2.9s.
-U_TURN,92.5,100.1,7.6,0.83,Sustained visual scene rotation of -95.7° (right-handed) over 7.6s with peak yaw rate 48.6°/s indicating complete heading reversal.
-STRAIGHT,100.1,102.6,2.5,0.92,Forward translation with stable heading maintained for 2.5s.
-STOP,102.6,104.6,2.0,0.85,Zero or near-zero scene optical flow sustained for 2.0s (avg flow: 0.13px).
-STOP,104.7,110.5,5.8,0.91,Zero or near-zero scene optical flow sustained for 5.8s to end of recording (avg flow: 0.08px).
+STOP,1.8,11.2,9.4,0.95,Zero or near-zero scene optical flow sustained for 9.4s (avg bg flow: 0.04px).
+STRAIGHT,11.2,164.8,153.6,0.92,Forward translation with stable heading maintained for 153.6s.
+U_TURN,164.8,182.6,17.8,0.98,Sustained visual scene rotation of -126.2° (right-handed) over 17.8s with peak yaw rate 42.8°/s indicating complete heading reversal.
+STRAIGHT,182.6,218.2,35.6,0.92,Forward translation with stable heading maintained for 35.6s.
+LEFT,218.2,223.1,4.9,0.81,Road trajectory and camera viewpoint rotated +29.9° to the left over 4.9s (peak yaw rate 28.9°/s).
+STRAIGHT,223.1,237.0,13.9,0.92,Forward translation with stable heading maintained for 13.9s.

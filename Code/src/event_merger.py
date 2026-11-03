@@ -30,15 +30,15 @@ class EventMerger:
         turns = [e for e in raw_events if e["label"] in ("LEFT", "RIGHT")]
         bumps = [e for e in raw_events if e["label"] == "SPEED_BUMP"]
 
-        # 2. Filter turns & bumps that fall inside U-turns
+        # 2. Filter turns & bumps that fall inside or overlap U-turns / stops
         valid_turns = []
         for t in turns:
             inside_uturn = any(
-                (t["start_time"] >= u["start_time"] - 1.0 and t["end_time"] <= u["end_time"] + 1.0)
+                max(t["start_time"], u["start_time"] - 1.0) < min(t["end_time"], u["end_time"] + 1.0)
                 for u in uturns
             )
             inside_stop = any(
-                (t["start_time"] >= s["start_time"] - 0.5 and t["end_time"] <= s["end_time"] + 0.5)
+                max(t["start_time"], s["start_time"] - 0.5) < min(t["end_time"], s["end_time"] + 0.5)
                 for s in stops
             )
             if not inside_uturn and not inside_stop:
@@ -47,11 +47,11 @@ class EventMerger:
         valid_bumps = []
         for b in bumps:
             inside_uturn = any(
-                (b["start_time"] >= u["start_time"] - 1.0 and b["end_time"] <= u["end_time"] + 1.0)
+                max(b["start_time"], u["start_time"] - 1.0) < min(b["end_time"], u["end_time"] + 1.0)
                 for u in uturns
             )
             inside_stop = any(
-                (b["start_time"] >= s["start_time"] - 0.5 and b["end_time"] <= s["end_time"] + 0.5)
+                max(b["start_time"], s["start_time"] - 0.5) < min(b["end_time"], s["end_time"] + 0.5)
                 for s in stops
             )
             if not inside_uturn and not inside_stop:
