@@ -1,0 +1,28 @@
+# Shared settings for the riding-event pipeline.
+imu_rate_hz: 104
+gps_rate_hz: 1
+camera_rate_fps: 30
+
+# Initial rule thresholds; tune using training rides only.
+events:
+  stop:
+    speed_below_kmh: 2.0
+    min_duration_s: 1.0
+  start:
+    from_below_kmh: 2.0
+    to_above_kmh: 5.0
+    transition_within_s: 3.0
+  straight:
+    speed_above_kmh: 5.0
+    max_heading_change_deg: 20.0
+    window_s: 3.0
+  turn:
+    min_heading_change_deg: 45.0
+    max_heading_change_deg: 140.0
+    max_duration_s: 15.0
+  uturn:
+    min_heading_change_deg: 140.0
+    max_duration_s: 25.0
+  bump:
+    vertical_accel_deviation_g: 0.35
+    interval_padding_s: 0.5
