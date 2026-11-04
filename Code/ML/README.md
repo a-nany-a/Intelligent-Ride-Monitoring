@@ -48,15 +48,18 @@ The trained models are used as they are. Nothing below retrains them.
    export ESW_RUNS_VIDEO=~/Downloads/esw_runs
    ```
    Without it, the default is `~/esw-m26-46_technomagic/runs` (`paths.runs_video` in `config.yaml`).
-4. **Create the Python environment.** It needs Python 3.12. On Linux or Windows:
-   ```bash
-   uv venv -p python3.12 venv_ml
-   VIRTUAL_ENV=$PWD/venv_ml uv pip install --index-strategy unsafe-best-match \
-       --extra-index-url https://download.pytorch.org/whl/cpu -r Code/ML/requirements.txt
+4. **Create the Python environment.** It needs Python 3.12. Type each command on ONE line (a `\` line
+   break works in bash but not in Windows PowerShell or cmd):
    ```
-   - **macOS:** change `torch==2.15.0+cpu` to `torch==2.15.0` in `requirements.txt`, then run
-     `venv_ml/bin/pip install -r Code/ML/requirements.txt`.
-   - **Windows:** use `venv_ml\Scripts\python` instead of `venv_ml/bin/python` below.
+   uv venv -p python3.12 venv_ml
+   uv pip install --python venv_ml --index-strategy unsafe-best-match --extra-index-url https://download.pytorch.org/whl/cpu -r Code/ML/requirements.txt
+   ```
+   - **macOS:** first change `torch==2.15.0+cpu` to `torch==2.15.0` in `requirements.txt` (the `+cpu` builds
+     exist only for Linux and Windows).
+   - **Plain pip instead of uv:** remove `--index-strategy unsafe-best-match` (it is a uv-only option):
+     `python3.12 -m venv venv_ml`, then
+     `venv_ml/bin/python -m pip install --extra-index-url https://download.pytorch.org/whl/cpu -r Code/ML/requirements.txt`
+   - **Windows:** use `venv_ml\Scripts\python` instead of `venv_ml/bin/python` everywhere.
    - **Keep the pinned versions.** The models are pickles and may not load with another
      scikit-learn or LightGBM version.
 5. **Use internet for the first run.** The DINOv2 image model (88 MB) is not in git and downloads automatically.
@@ -105,12 +108,38 @@ venv_ml/bin/python Code/ML/predict_ride.py run_20261018T174914 --model video_mod
 ```
 Outputs go to `ml_outputs/09_predictions/`, `09_predictions_sensor/` and `09_predictions_video/`.
 
+### Annotated video (best for demos and for checking events by eye)
+```bash
+venv_ml/bin/python Code/ML/annotate_video.py run_20261018T174914 --start 30 --seconds 100   # or omit both for the whole ride
+xdg-open ml_outputs/demo_video/run_20261018T174914_annotated.mp4
+```
+The video shows, on true sensor time (about 20 s to render 100 s of video):
+- **Top banner:**
+  - `MODEL:` the event from the final model (IMU + GPS + video), with its confidence;
+  - `LABEL:` the hand label, with "match" or "differs";
+  - `VIDEO RULES:` what Ananya's camera-only detectors say.
+- **"BUMP!"** flashes at every speed bump the model finds.
+- **Bottom strip:** the last 10 s of speed, turning rate and vertical jolt. A bump is the spike in the
+  green jolt trace.
+
+The file is H.264, so it plays in VLC, a browser (drag it into a Chrome or Firefox tab) or on a phone.
+**From the VS Code terminal, players can crash** (`symbol lookup error … libpthread`), because VS Code is a
+snap and passes its library paths on. Open the video from a normal terminal (Ctrl+Alt+T) or the Files app
+instead, or strip those settings for one command:
+`env -u GTK_PATH -u GTK_EXE_PREFIX -u LOCPATH -u GIO_MODULE_DIR vlc <file>`.
+
+**Why this and not `Code/main.py` for bumps:** the camera alone barely sees a small bump. The IMU feels it
+as a sharp vertical jolt. On the 4 test rides the final model finds 42 of 48 bumps (F1 0.84), against
+0.67 for the tuned camera-only rules.
+
 ### Video analysis on its own
 ```bash
-# 1. Ananya's rule-based video pipeline (optical flow + YOLO objects), with the tuned thresholds
-#    (needs: pip install ultralytics; YOLO is not in venv_ml)
-python Code/main.py --video ~/esw-m26-46_technomagic/runs/run_20261018T174914/camera.h264 \
-                    --pts   ~/esw-m26-46_technomagic/runs/run_20261018T174914/camera.pts
+# 1. Ananya's rule-based video pipeline (optical flow + YOLO objects), with the tuned thresholds.
+#    --render-video writes an MP4 with the event banner + YOLO boxes; --max-seconds keeps it short.
+#    Afterwards undo its side effect on two tracked files: git checkout -- Code/events.csv Code/events.json
+#    (YOLO: uv pip install --python venv_ml --no-deps ultralytics ultralytics-thop && uv pip install --python venv_ml psutil polars requests)
+V=$ESW_RUNS_VIDEO/run_20261018T174914
+venv_ml/bin/python Code/main.py --video $V/camera.h264 --pts $V/camera.pts --max-seconds 120 --render-video --output-dir ml_outputs/demo_video
 #    --untuned = her original thresholds, --legacy-bumps = her original bump detector
 # 2. Learned video-only model (no IMU/GPS) - see "Event list only" above (--model video_model.pkl)
 # 3. Extract/cache video features (optical flow 10 fps + DINOv2 5 fps) for rides
@@ -165,8 +194,7 @@ so the ML code has its own environment, `venv_ml/` (CPU-only PyTorch, about 2 GB
 ```bash
 cd ~/College/Semester3/ESW/esw-m26-46_technomagic
 uv venv -p python3.12 venv_ml
-VIRTUAL_ENV=$PWD/venv_ml uv pip install --index-strategy unsafe-best-match \
-    --extra-index-url https://download.pytorch.org/whl/cpu -r Code/ML/requirements.txt
+uv pip install --python venv_ml --index-strategy unsafe-best-match --extra-index-url https://download.pytorch.org/whl/cpu -r Code/ML/requirements.txt
 ```
 
 The videos are read from `~/esw-m26-46_technomagic/runs/<run>/` (the `.h264` and `camera.pts` files).

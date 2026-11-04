@@ -1,7 +1,8 @@
 # Exact versions used to train the saved models (models/*.pkl are pickles: keep scikit-learn,
 # lightgbm and numpy at these versions or the models may not load).
 # Linux/Windows (CPU-only torch):
-#   uv pip install --index-strategy unsafe-best-match --extra-index-url https://download.pytorch.org/whl/cpu -r Code/ML/requirements.txt
+#   uv pip install --python venv_ml --index-strategy unsafe-best-match --extra-index-url https://download.pytorch.org/whl/cpu -r Code/ML/requirements.txt
+#   (plain pip: drop --index-strategy unsafe-best-match, it is uv-only)
 # macOS: plain `pip install -r Code/ML/requirements.txt` (change torch==2.15.0+cpu to torch==2.15.0)
 torch==2.15.0+cpu
 numpy==2.5.4
@@ -16,3 +17,4 @@ opencv-python-headless==5.0.0.93
 onnx==1.23.2
 onnxruntime==1.31.1
 tqdm==4.70.1
+imageio-ffmpeg==0.8.1   # H.264 conversion for annotate_video.py

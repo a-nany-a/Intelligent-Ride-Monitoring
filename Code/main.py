@@ -272,20 +272,26 @@ def run_pipeline(video_path, fps=None, motion_fps=10.0, object_fps=2.0, output_d
     # Optional Video Annotation
     if render_video:
         print("\nRendering annotated video...")
-        render_annotated_video(loader, final_events, tracked_objects, out_dir / "annotated.mp4", max_seconds)
+        render_annotated_video(loader, final_events, tracked_objects, out_dir / "annotated.mp4", max_seconds, pts_s)
 
     print("\nPipeline finished successfully! ✨")
 
 
-def render_annotated_video(loader, events, tracked_objects, out_path, max_seconds=None):
+def render_annotated_video(loader, events, tracked_objects, out_path, max_seconds=None, pts_s=None):
     """
     Renders an annotated output MP4 overlaying detected events and object boxes.
     """
     cap = loader.open()
     fps = loader.fps
+    if pts_s is not None and len(pts_s) > 10:
+        # real camera rate from the timestamps (the probed fps can be wrong for raw .h264)
+        fps = 1.0 / float(np.median(np.diff(pts_s)))
     w, h = loader.resolution
+    out_w = min(w, 960)                       # half-size output keeps the file small
+    out_h = int(round(h * out_w / w / 2) * 2)
+    scale = out_w / w
     fourcc = cv2.VideoWriter_fourcc(*'mp4v')
-    out = cv2.VideoWriter(str(out_path), fourcc, fps, (w, h))
+    out = cv2.VideoWriter(str(out_path), fourcc, fps, (out_w, out_h))
 
     # Index tracked objects by frame timestamp bucket (approx 0.5s)
     obj_by_time = {}
@@ -299,7 +305,8 @@ def render_annotated_video(loader, events, tracked_objects, out_path, max_second
         if not ret:
             break
 
-        t = frame_idx / fps
+        # true frame time when camera.pts is given (frame_idx / fps drifts on long rides)
+        t = float(pts_s[frame_idx]) if pts_s is not None and frame_idx < len(pts_s) else frame_idx / fps
         if max_seconds and t > max_seconds:
             break
 
@@ -359,7 +366,7 @@ def render_annotated_video(loader, events, tracked_objects, out_path, max_second
                 2
             )
 
-        out.write(frame)
+        out.write(cv2.resize(frame, (out_w, out_h), interpolation=cv2.INTER_AREA) if scale < 1 else frame)
         frame_idx += 1
 
     cap.release()

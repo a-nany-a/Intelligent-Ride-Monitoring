@@ -16,3 +16,4 @@ ml_outputs/04_dataset/
 ml_outputs/06_video/
 Code/ML/models/dinov2-small/
 venv_ml/
+ml_outputs/demo_video/

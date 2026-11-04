@@ -12,6 +12,7 @@ whole turn) and appended to ml_outputs/08_stream/<run>_events.csv.
 from __future__ import annotations
 
 import argparse
+import subprocess
 import pickle
 import sys
 import time
@@ -21,7 +22,7 @@ import numpy as np
 import pandas as pd
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from common.data import _raw_frame, load_config, out_dir  # noqa: E402
+from common.data import _raw_frame, find_video, load_config, out_dir  # noqa: E402
 from common.features import load_dino, load_flow  # noqa: E402
 from common.streaming import StreamClassifier  # noqa: E402
 
@@ -32,9 +33,16 @@ def replay(cfg, bundle, run, realtime=False):
     sc = StreamClassifier(cfg, bundle)
     vdir = out_dir(cfg, "06_video")
     if bundle["name"].split(":")[1] != "sensor":
+        if load_flow(vdir, run) is None:
+            vid, _ = find_video(cfg, run)
+            if vid is None:
+                print(f"  (no video found for {run} in {cfg['paths']['runs_video']} - check ESW_RUNS_VIDEO; using sensors only)")
+            else:
+                print(f"[replay] computing video features for {run} (one-off, a few minutes, then cached)...", flush=True)
+                subprocess.run([sys.executable, str(Path(__file__).parent / "p2_video_features.py"), "--runs", run], check=False)
         sc.set_video(load_flow(vdir, run), load_dino(vdir, run))
         if sc.flow is None:
-            print("  (no cached video features for this ride - run p2_video_features.py first; using sensors only)")
+            print("  (video features could not be computed for this ride; using sensors only)")
     ts = raw.elapsed_s.to_numpy(); acc = raw[["ax_g", "ay_g", "az_g"]].to_numpy()
     gyr = raw[["gx_deg_s", "gy_deg_s", "gz_deg_s"]].to_numpy()
     spd = pd.to_numeric(raw.gps_speed_kmh, errors="coerce").ffill().fillna(0).to_numpy()
