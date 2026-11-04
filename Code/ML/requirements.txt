@@ -1,0 +1,18 @@
+# Exact versions used to train the saved models (models/*.pkl are pickles: keep scikit-learn,
+# lightgbm and numpy at these versions or the models may not load).
+# Linux/Windows (CPU-only torch):
+#   uv pip install --index-strategy unsafe-best-match --extra-index-url https://download.pytorch.org/whl/cpu -r Code/ML/requirements.txt
+# macOS: plain `pip install -r Code/ML/requirements.txt` (change torch==2.15.0+cpu to torch==2.15.0)
+torch==2.15.0+cpu
+numpy==2.5.4
+pandas==3.1.0
+scipy==1.18.1
+scikit-learn==1.9.1
+lightgbm==4.7.0
+matplotlib==3.11.2
+pyyaml==6.0.3
+transformers==5.22.1
+opencv-python-headless==5.0.0.93
+onnx==1.23.2
+onnxruntime==1.31.1
+tqdm==4.70.1

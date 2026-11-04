@@ -1,0 +1,267 @@
+DATA QUALITY REPORT
+Recordings inspected: 65
+USABLE: 0
+USABLE-SENSOR-ONLY: 56
+NOT USABLE: 9
+
+ISSUES BY RECORDING
+
+run_20260903T165450 [USABLE-SENSOR-ONLY]
+  WARNING: GPS missing, sparse, or failed basic quality checks
+  WARNING: Camera video/PTS missing or invalid
+
+run_20260907T144639 [USABLE-SENSOR-ONLY]
+  WARNING: Camera video/PTS missing or invalid
+
+run_20260907T145003 [USABLE-SENSOR-ONLY]
+  WARNING: Camera video/PTS missing or invalid
+
+run_20260910T153505 [USABLE-SENSOR-ONLY]
+  WARNING: GPS missing, sparse, or failed basic quality checks
+  WARNING: Camera video/PTS missing or invalid
+
+run_20260910T155125 [USABLE-SENSOR-ONLY]
+  WARNING: Camera video/PTS missing or invalid
+
+run_20260910T162924 [USABLE-SENSOR-ONLY]
+  WARNING: Camera video/PTS missing or invalid
+
+run_20260910T163003 [USABLE-SENSOR-ONLY]
+  WARNING: Camera video/PTS missing or invalid
+
+run_20260910T163234 [USABLE-SENSOR-ONLY]
+  WARNING: Camera video/PTS missing or invalid
+
+run_20260917T154544 [USABLE-SENSOR-ONLY]
+  WARNING: GPS missing, sparse, or failed basic quality checks
+  WARNING: Camera video/PTS missing or invalid
+
+run_20260917T154651 [USABLE-SENSOR-ONLY]
+  WARNING: GPS missing, sparse, or failed basic quality checks
+  WARNING: Camera video/PTS missing or invalid
+
+run_20260917T154837 [USABLE-SENSOR-ONLY]
+  WARNING: Camera video/PTS missing or invalid
+
+run_20260917T162935 [USABLE-SENSOR-ONLY]
+  WARNING: GPS missing, sparse, or failed basic quality checks
+  WARNING: Camera video/PTS missing or invalid
+
+run_20261003T162523 [NOT USABLE]
+  WARNING: manifest.json: missing
+  WARNING: No readable manifest metadata
+  WARNING: GPS missing, sparse, or failed basic quality checks
+  WARNING: Camera video/PTS missing or invalid
+  ERROR: IMU missing or failed basic quality checks
+
+run_20261003T163313 [NOT USABLE]
+  WARNING: GPS missing, sparse, or failed basic quality checks
+  WARNING: Camera video/PTS missing or invalid
+  ERROR: IMU missing or failed basic quality checks
+
+run_20261003T164852 [NOT USABLE]
+  WARNING: manifest.json: missing
+  WARNING: No readable manifest metadata
+  WARNING: GPS missing, sparse, or failed basic quality checks
+  WARNING: Camera video/PTS missing or invalid
+  ERROR: IMU missing or failed basic quality checks
+
+run_20261003T165240 [USABLE-SENSOR-ONLY]
+  WARNING: GPS missing, sparse, or failed basic quality checks
+  WARNING: Camera video/PTS missing or invalid
+
+run_20261003T165549 [USABLE-SENSOR-ONLY]
+  WARNING: GPS missing, sparse, or failed basic quality checks
+  WARNING: Camera video/PTS missing or invalid
+
+run_20261003T165918 [NOT USABLE]
+  WARNING: manifest.json: missing
+  WARNING: No readable manifest metadata
+  WARNING: GPS missing, sparse, or failed basic quality checks
+  WARNING: Camera video/PTS missing or invalid
+  ERROR: IMU missing or failed basic quality checks
+
+run_20261003T170239 [USABLE-SENSOR-ONLY]
+  WARNING: Camera video/PTS missing or invalid
+
+run_20261003T171152 [USABLE-SENSOR-ONLY]
+  WARNING: Camera video/PTS missing or invalid
+
+run_20261003T171415 [NOT USABLE]
+  WARNING: manifest.json: missing
+  WARNING: No readable manifest metadata
+  WARNING: GPS missing, sparse, or failed basic quality checks
+  WARNING: Camera video/PTS missing or invalid
+  ERROR: IMU missing or failed basic quality checks
+
+run_20261003T172454 [USABLE-SENSOR-ONLY]
+  WARNING: Camera video/PTS missing or invalid
+
+run_20261003T173043 [NOT USABLE]
+  WARNING: Camera video/PTS missing or invalid
+  ERROR: IMU missing or failed basic quality checks
+
+run_20261004T164215 [USABLE-SENSOR-ONLY]
+  WARNING: Camera video/PTS missing or invalid
+
+run_20261004T164449 [USABLE-SENSOR-ONLY]
+  WARNING: Camera video/PTS missing or invalid
+
+run_20261004T164707 [USABLE-SENSOR-ONLY]
+  WARNING: Camera video/PTS missing or invalid
+
+run_20261004T165214 [USABLE-SENSOR-ONLY]
+  WARNING: Camera video/PTS missing or invalid
+
+run_20261004T165457 [USABLE-SENSOR-ONLY]
+  WARNING: Camera video/PTS missing or invalid
+
+run_20261004T170013 [USABLE-SENSOR-ONLY]
+  WARNING: Camera video/PTS missing or invalid
+
+run_20261004T171924 [USABLE-SENSOR-ONLY]
+  WARNING: Camera video/PTS missing or invalid
+
+run_20261004T172847 [USABLE-SENSOR-ONLY]
+  WARNING: Camera video/PTS missing or invalid
+
+run_20261004T173822 [USABLE-SENSOR-ONLY]
+  WARNING: Camera video/PTS missing or invalid
+
+run_20261004T180028 [USABLE-SENSOR-ONLY]
+  WARNING: GPS missing, sparse, or failed basic quality checks
+  WARNING: Camera video/PTS missing or invalid
+
+run_20261004T180356 [USABLE-SENSOR-ONLY]
+  WARNING: Camera video/PTS missing or invalid
+
+run_20261004T180817 [USABLE-SENSOR-ONLY]
+  WARNING: Camera video/PTS missing or invalid
+
+run_20261008T143013 [NOT USABLE]
+  WARNING: GPS missing, sparse, or failed basic quality checks
+  WARNING: Camera video/PTS missing or invalid
+  ERROR: IMU missing or failed basic quality checks
+
+run_20261012T143532 [NOT USABLE]
+  WARNING: manifest.json: missing
+  WARNING: No readable manifest metadata
+  WARNING: GPS missing, sparse, or failed basic quality checks
+  WARNING: Camera video/PTS missing or invalid
+  ERROR: IMU missing or failed basic quality checks
+
+run_20261012T152717 [USABLE-SENSOR-ONLY]
+  WARNING: GPS missing, sparse, or failed basic quality checks
+  WARNING: Camera video/PTS missing or invalid
+
+run_20261012T152943 [USABLE-SENSOR-ONLY]
+  WARNING: GPS missing, sparse, or failed basic quality checks
+  WARNING: Camera video/PTS missing or invalid
+
+run_20261012T153154 [USABLE-SENSOR-ONLY]
+  WARNING: GPS missing, sparse, or failed basic quality checks
+  WARNING: Camera video/PTS missing or invalid
+
+run_20261012T153920 [USABLE-SENSOR-ONLY]
+  WARNING: GPS missing, sparse, or failed basic quality checks
+  WARNING: Camera video/PTS missing or invalid
+
+run_20261016T170651 [USABLE-SENSOR-ONLY]
+  WARNING: GPS missing, sparse, or failed basic quality checks
+  WARNING: Camera video/PTS missing or invalid
+  WARNING: Power/thermal throttling flags recorded
+
+run_20261016T171003 [USABLE-SENSOR-ONLY]
+  WARNING: Camera video/PTS missing or invalid
+  WARNING: Power/thermal throttling flags recorded
+
+run_20261016T171329 [USABLE-SENSOR-ONLY]
+  WARNING: Camera video/PTS missing or invalid
+  WARNING: Power/thermal throttling flags recorded
+
+run_20261016T171811 [USABLE-SENSOR-ONLY]
+  WARNING: Camera video/PTS missing or invalid
+  WARNING: Power/thermal throttling flags recorded
+
+run_20261016T171847 [USABLE-SENSOR-ONLY]
+  WARNING: Camera video/PTS missing or invalid
+  WARNING: Power/thermal throttling flags recorded
+
+run_20261016T172550 [USABLE-SENSOR-ONLY]
+  WARNING: Camera video/PTS missing or invalid
+  WARNING: Power/thermal throttling flags recorded
+
+run_20261016T174017 [USABLE-SENSOR-ONLY]
+  WARNING: Camera video/PTS missing or invalid
+  WARNING: Power/thermal throttling flags recorded
+
+run_20261016T174457 [USABLE-SENSOR-ONLY]
+  WARNING: Camera video/PTS missing or invalid
+  WARNING: Power/thermal throttling flags recorded
+
+run_20261016T175118 [USABLE-SENSOR-ONLY]
+  WARNING: Camera video/PTS missing or invalid
+  WARNING: Power/thermal throttling flags recorded
+
+run_20261018T150500 [USABLE-SENSOR-ONLY]
+  WARNING: Camera video/PTS missing or invalid
+  WARNING: Power/thermal throttling flags recorded
+
+run_20261018T152820 [USABLE-SENSOR-ONLY]
+  WARNING: Camera video/PTS missing or invalid
+  WARNING: Power/thermal throttling flags recorded
+
+run_20261018T152846 [USABLE-SENSOR-ONLY]
+  WARNING: Camera video/PTS missing or invalid
+  WARNING: Power/thermal throttling flags recorded
+
+run_20261018T154542 [USABLE-SENSOR-ONLY]
+  WARNING: Camera video/PTS missing or invalid
+  WARNING: Power/thermal throttling flags recorded
+
+run_20261018T155402 [USABLE-SENSOR-ONLY]
+  WARNING: Camera video/PTS missing or invalid
+  WARNING: Power/thermal throttling flags recorded
+
+run_20261018T160306 [USABLE-SENSOR-ONLY]
+  WARNING: Camera video/PTS missing or invalid
+  WARNING: Power/thermal throttling flags recorded
+
+run_20261018T161137 [USABLE-SENSOR-ONLY]
+  WARNING: Camera video/PTS missing or invalid
+  WARNING: Power/thermal throttling flags recorded
+
+run_20261018T161940 [USABLE-SENSOR-ONLY]
+  WARNING: Camera video/PTS missing or invalid
+  WARNING: Power/thermal throttling flags recorded
+
+run_20261018T162715 [NOT USABLE]
+  WARNING: manifest.json: missing
+  WARNING: No readable manifest metadata
+  WARNING: GPS missing, sparse, or failed basic quality checks
+  WARNING: Camera video/PTS missing or invalid
+  ERROR: IMU missing or failed basic quality checks
+
+run_20261018T163617 [USABLE-SENSOR-ONLY]
+  WARNING: Camera video/PTS missing or invalid
+  WARNING: Power/thermal throttling flags recorded
+
+run_20261018T164655 [USABLE-SENSOR-ONLY]
+  WARNING: Camera video/PTS missing or invalid
+  WARNING: Power/thermal throttling flags recorded
+
+run_20261018T165607 [USABLE-SENSOR-ONLY]
+  WARNING: Camera video/PTS missing or invalid
+  WARNING: Power/thermal throttling flags recorded
+
+run_20261018T172449 [USABLE-SENSOR-ONLY]
+  WARNING: Camera video/PTS missing or invalid
+  WARNING: Power/thermal throttling flags recorded
+
+run_20261018T173551 [USABLE-SENSOR-ONLY]
+  WARNING: Camera video/PTS missing or invalid
+  WARNING: Power/thermal throttling flags recorded
+
+run_20261018T174914 [USABLE-SENSOR-ONLY]
+  WARNING: Camera video/PTS missing or invalid
+  WARNING: Power/thermal throttling flags recorded

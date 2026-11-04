@@ -10,3 +10,9 @@ __pycache__/
 *.mp4
 *.avi
 Code/.venv/
+
+# ML pipeline: large caches that can be regenerated (results/reports ARE tracked)
+ml_outputs/04_dataset/
+ml_outputs/06_video/
+Code/ML/models/dinov2-small/
+venv_ml/

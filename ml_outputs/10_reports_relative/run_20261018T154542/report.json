@@ -1,0 +1,61 @@
+{
+  "run": "run_20261018T154542",
+  "scoring": "relative",
+  "overall": 5.912389198103483,
+  "partial": false,
+  "categories": {
+    "braking": 5.64625850340136,
+    "starting": 4.846938775510204,
+    "turns": 6.777777777777777
+  },
+  "details": {
+    "braking": {
+      "brake_peak_g": {
+        "score": 5.64625850340136,
+        "median": 0.0359668442118143,
+        "worst": 0.07075866234588071,
+        "n": 7,
+        "unit": "g",
+        "name": "hardest slow-down before a stop",
+        "baseline_median": 0.04612595247533525,
+        "compared_with": "all"
+      }
+    },
+    "starting": {
+      "start_peak_g": {
+        "score": 4.846938775510204,
+        "median": 0.054066579043402375,
+        "worst": 0.12657787180928512,
+        "n": 7,
+        "unit": "g",
+        "name": "hardest acceleration after a stop",
+        "baseline_median": 0.06363307939373963,
+        "compared_with": "all"
+      }
+    },
+    "turns": {
+      "turn_entry_kmh": {
+        "score": 6.777777777777777,
+        "median": 7.754843711853027,
+        "worst": 14.122365951538086,
+        "n": 10,
+        "unit": "km/h",
+        "name": "speed going into turns",
+        "baseline_median": 10.121047019958496,
+        "compared_with": "all"
+      }
+    }
+  },
+  "events": {
+    "stop": 7,
+    "left_turn": 5,
+    "right_turn": 4,
+    "u_turn": 1
+  },
+  "harsh_events": {},
+  "distance_km": 1.5036524534225464,
+  "tips": [
+    "You pulled away from stops hard (median 0.05 g, worst 0.13 g, typical 0.06 g). Open the throttle gently."
+  ],
+  "vibration": true
+}

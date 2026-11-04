@@ -1,0 +1,49 @@
+{
+  "run": "run_20261018T160306",
+  "scoring": "hybrid",
+  "overall": 10.0,
+  "partial": true,
+  "categories": {
+    "braking": 10.0,
+    "starting": 10.0
+  },
+  "details": {
+    "braking": {
+      "brake_peak_g": {
+        "score": 10.0,
+        "median": 0.01784707612116462,
+        "worst": 0.05022183440916806,
+        "n": 3,
+        "unit": "g",
+        "name": "hardest slow-down before a stop",
+        "baseline_median": 0.04612595247533525,
+        "compared_with": "all"
+      }
+    },
+    "starting": {
+      "start_peak_g": {
+        "score": 10.0,
+        "median": 0.01856224593842152,
+        "worst": 0.12771254705664142,
+        "n": 3,
+        "unit": "g",
+        "name": "hardest acceleration after a stop",
+        "baseline_median": 0.06363307939373963,
+        "compared_with": "all"
+      }
+    }
+  },
+  "events": {
+    "left_turn": 6,
+    "right_turn": 5,
+    "stop": 3
+  },
+  "harsh_events": {
+    "brake_peak_g": 0,
+    "start_peak_g": 0,
+    "turn_lat_g": 0
+  },
+  "distance_km": 1.770598292350769,
+  "tips": [],
+  "vibration": true
+}

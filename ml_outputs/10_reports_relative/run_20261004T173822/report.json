@@ -1,0 +1,117 @@
+{
+  "run": "run_20261004T173822",
+  "scoring": "relative",
+  "overall": 5.545414774462799,
+  "partial": false,
+  "categories": {
+    "smoothness": 6.277777777777778,
+    "braking": 5.0,
+    "starting": 4.7023809523809526,
+    "turns": 6.338370210469509,
+    "speed_breakers": 4.494462025316456
+  },
+  "details": {
+    "smoothness": {
+      "straight_jerk": {
+        "score": 6.277777777777778,
+        "median": 0.4531643944674666,
+        "worst": 0.7089733769669241,
+        "n": 6,
+        "unit": "g/s",
+        "name": "jerkiness while riding straight",
+        "baseline_median": 0.4905835199199658,
+        "compared_with": "scooter_oct3_4"
+      }
+    },
+    "braking": {
+      "brake_peak_g": {
+        "score": 5.0,
+        "median": 0.047974602601440305,
+        "worst": 0.09594920520288061,
+        "n": 2,
+        "unit": "g",
+        "name": "hardest slow-down before a stop",
+        "baseline_median": 0.04612595247533525,
+        "compared_with": "all"
+      }
+    },
+    "starting": {
+      "start_peak_g": {
+        "score": 4.7023809523809526,
+        "median": 0.06418245972950808,
+        "worst": 0.08238739992941527,
+        "n": 2,
+        "unit": "g",
+        "name": "hardest acceleration after a stop",
+        "baseline_median": 0.06363307939373963,
+        "compared_with": "all"
+      }
+    },
+    "turns": {
+      "turn_lat_g": {
+        "score": 7.293577981651376,
+        "median": 0.10676634328542475,
+        "worst": 0.13017898999376729,
+        "n": 2,
+        "unit": "g",
+        "name": "sideways g-force in turns",
+        "baseline_median": 0.13504022480120792,
+        "compared_with": "all"
+      },
+      "turn_entry_kmh": {
+        "score": 8.235294117647058,
+        "median": 4.869892835617065,
+        "worst": 8.112372398376465,
+        "n": 2,
+        "unit": "km/h",
+        "name": "speed going into turns",
+        "baseline_median": 10.121047019958496,
+        "compared_with": "all"
+      },
+      "turn_steer_jerk": {
+        "score": 3.4862385321100913,
+        "median": 32.01326339198372,
+        "worst": 36.475420067326596,
+        "n": 2,
+        "unit": "deg/s^2",
+        "name": "jerky steering in turns",
+        "baseline_median": 27.551449096938338,
+        "compared_with": "all"
+      }
+    },
+    "speed_breakers": {
+      "bump_speed_kmh": {
+        "score": 4.738924050632912,
+        "median": 12.099662780761719,
+        "worst": 16.384965896606445,
+        "n": 8,
+        "unit": "km/h",
+        "name": "speed over speed breakers",
+        "baseline_median": 11.30542516708374,
+        "compared_with": "all"
+      },
+      "bump_jolt_g": {
+        "score": 4.25,
+        "median": 1.459946484844627,
+        "worst": 2.5270229210547157,
+        "n": 8,
+        "unit": "g",
+        "name": "vertical jolt over speed breakers",
+        "baseline_median": 1.3972823821894336,
+        "compared_with": "scooter_oct3_4"
+      }
+    }
+  },
+  "events": {
+    "speed_breaker": 8,
+    "stop": 2,
+    "u_turn": 2
+  },
+  "harsh_events": {},
+  "distance_km": 0.5897510051727295,
+  "tips": [
+    "You took speed breakers with a harder jolt than most riders (median 1.46 g, worst 2.53 g, typical 1.40 g). Slow down more and stay relaxed on the bike.",
+    "You pulled away from stops hard (median 0.06 g, worst 0.08 g, typical 0.06 g). Open the throttle gently."
+  ],
+  "vibration": false
+}

@@ -1,0 +1,23 @@
+MODEL lgbm:sensor   (window 156 samples = 1.5s, trained on train rides)
+test rides: run_20261003T172454, run_20261016T174457, run_20261018T164655, run_20261018T174914   windows: 3103
+
+ACCURACY  (after smoothing + U-turn rule): 94.0%   <-- professor target >= 75%
+MACRO-F1  (fair average over 6 classes):   0.866
+raw window accuracy (no smoothing):          94.1%   macro-F1 0.868
+
+class           precision  recall     F1  windows   events found
+straight             0.97    0.96   0.97     2196   -
+stop                 0.96    0.98   0.97      384   24/24 found, 0 false alarms
+left_turn            0.78    0.87   0.82      102   10/11 found, 1 false alarms
+right_turn           0.90    0.86   0.88      178   11/14 found, 4 false alarms
+u_turn               0.97    0.72   0.82       92   4/10 found, 0 false alarms
+speed_breaker        0.68    0.79   0.73      151   42/48 found, 14 false alarms
+
+confusion matrix (rows = true, cols = predicted):
+               straight  stop  left_turn  right_turn  u_turn  speed_breaker
+straight           2113    11         12          11       1             48
+stop                  6   378          0           0       0              0
+left_turn             8     0         89           0       0              5
+right_turn           21     0          0         153       0              4
+u_turn                5     3         12           6      66              0
+speed_breaker        30     0          1           0       1            119

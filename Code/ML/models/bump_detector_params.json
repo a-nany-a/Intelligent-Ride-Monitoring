@@ -1,0 +1,8 @@
+{
+  "params": {
+    "z_thresh": 5.5,
+    "refractory_sec": 1.0,
+    "max_yaw_rate": 1000000.0,
+    "min_road_mag": 1.2
+  }
+}

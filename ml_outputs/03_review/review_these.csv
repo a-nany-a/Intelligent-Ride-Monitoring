@@ -1,0 +1,51 @@
+priority,run,start_s,end_s,video_time_s,label,reason
+1,run_20261003T172454,97.6,97.8,96.7,u_turn,labelled U-turn but only -8 deg of turning
+1,run_20261004T170013,135.3,136.0,134.4,u_turn,labelled U-turn but only +5 deg of turning
+1,run_20261016T171847,162.0,166.4,160.5,u_turn,labelled U-turn but only -89 deg of turning
+1,run_20261018T154542,53.1,58.2,51.5,u_turn,labelled U-turn but only +5 deg of turning
+1,run_20261018T154542,318.2,323.2,316.6,u_turn,labelled U-turn but only -76 deg of turning
+1,run_20261018T155402,321.5,325.5,320.1,u_turn,labelled U-turn but only -31 deg of turning
+1,run_20261018T160306,24.0,27.2,22.4,u_turn,labelled U-turn but only +9 deg of turning
+1,run_20261018T161137,397.0,398.9,395.5,u_turn,labelled U-turn but only -8 deg of turning
+1,run_20261018T161940,315.7,317.6,314.2,u_turn,labelled U-turn but only +3 deg of turning
+1,run_20261018T164655,314.6,316.7,313.1,u_turn,labelled U-turn but only -28 deg of turning
+1,run_20261018T164655,318.4,319.6,316.9,u_turn,labelled U-turn but only -27 deg of turning
+1,run_20261018T164655,323.4,325.9,321.9,u_turn,labelled U-turn but only -78 deg of turning
+1,run_20261018T174914,380.4,381.1,379.6,u_turn,labelled U-turn but only +12 deg of turning
+2,run_20261016T175118,231.0,249.0,229.5,right_turn,labelled right_turn but -246 deg - maybe a U-turn
+2,run_20261018T150500,30.9,41.2,29.4,right_turn,labelled right_turn but -317 deg - maybe a U-turn
+2,run_20261018T154542,123.2,127.8,121.6,right_turn,labelled right_turn but -327 deg - maybe a U-turn
+2,run_20261018T154542,177.4,184.2,175.9,right_turn,labelled right_turn but -237 deg - maybe a U-turn
+2,run_20261018T154542,311.0,313.7,309.4,left_turn,labelled left_turn but +374 deg - maybe a U-turn
+2,run_20261018T154542,469.2,472.5,467.7,left_turn,labelled LEFT but gyro turns right (-48 deg)
+2,run_20261018T155402,89.3,107.7,87.9,right_turn,labelled right_turn but -186 deg - maybe a U-turn
+2,run_20261018T155402,267.4,271.3,265.9,right_turn,labelled right_turn but -216 deg - maybe a U-turn
+2,run_20261018T155402,350.2,351.8,348.8,left_turn,labelled left_turn but +166 deg - maybe a U-turn
+2,run_20261018T160306,95.8,101.4,94.2,left_turn,labelled LEFT but gyro turns right (-743 deg)
+2,run_20261018T160306,169.7,174.9,168.1,right_turn,labelled right_turn but -250 deg - maybe a U-turn
+2,run_20261018T160306,219.8,227.0,218.3,right_turn,labelled right_turn but -337 deg - maybe a U-turn
+2,run_20261018T160306,255.6,264.4,254.0,right_turn,labelled right_turn but -291 deg - maybe a U-turn
+2,run_20261018T160306,293.0,297.2,291.4,left_turn,labelled LEFT but gyro turns right (-540 deg)
+2,run_20261018T160306,298.8,305.7,297.3,right_turn,labelled right_turn but -240 deg - maybe a U-turn
+2,run_20261018T160306,331.5,337.3,329.9,left_turn,labelled left_turn but +250 deg - maybe a U-turn
+2,run_20261018T161137,46.2,50.1,44.7,left_turn,labelled LEFT but gyro turns right (-24 deg)
+2,run_20261018T161137,110.0,128.9,108.4,right_turn,labelled right_turn but -1145 deg - maybe a U-turn
+2,run_20261018T161137,190.8,197.8,189.3,right_turn,labelled right_turn but -291 deg - maybe a U-turn
+2,run_20261018T161137,239.1,243.1,237.5,right_turn,labelled right_turn but -154 deg - maybe a U-turn
+2,run_20261018T161137,389.3,395.0,387.8,left_turn,labelled left_turn but +150 deg - maybe a U-turn
+2,run_20261018T161940,140.5,159.5,139.0,right_turn,labelled right_turn but -250 deg - maybe a U-turn
+2,run_20261018T163617,123.5,146.9,121.5,right_turn,labelled right_turn but -230 deg - maybe a U-turn
+2,run_20261018T164655,89.8,109.3,88.3,right_turn,labelled right_turn but -260 deg - maybe a U-turn
+2,run_20261018T165607,92.6,111.1,91.1,right_turn,labelled right_turn but -257 deg - maybe a U-turn
+2,run_20261018T172449,164.0,180.0,162.1,right_turn,labelled right_turn but -172 deg - maybe a U-turn
+2,run_20261018T173551,102.4,122.8,100.9,right_turn,labelled right_turn but -250 deg - maybe a U-turn
+2,run_20261018T174914,124.7,147.5,124.0,right_turn,labelled right_turn but -261 deg - maybe a U-turn
+3,run_20261003T172454,55.5,58.0,54.61,straight,model says speed_breaker (conf 0.75)
+3,run_20261003T172454,83.0,84.5,82.11,straight,model says speed_breaker (conf 0.79)
+3,run_20261016T174457,118.5,120.0,117.09,straight,model says speed_breaker (conf 0.96)
+3,run_20261018T164655,249.0,251.0,247.49,straight,model says right_turn (conf 0.75)
+3,run_20261018T164655,315.5,316.5,313.99,u_turn,model says right_turn (conf 0.77)
+3,run_20261018T164655,323.5,326.0,321.99,u_turn,model says right_turn (conf 0.94)
+3,run_20261018T174914,296.5,298.0,295.74,straight,model says right_turn (conf 0.81)
+3,run_20261018T174914,416.5,418.0,415.74,left_turn,model says speed_breaker (conf 0.78)
+3,run_20261018T174914,459.0,460.0,458.24,straight,model says speed_breaker (conf 0.83)

@@ -1,0 +1,60 @@
+{
+  "run": "run_20261016T171847",
+  "scoring": "relative",
+  "overall": 5.121169679993209,
+  "partial": false,
+  "categories": {
+    "braking": 4.103174603174604,
+    "starting": 5.0,
+    "turns": 6.454248366013072
+  },
+  "details": {
+    "braking": {
+      "brake_peak_g": {
+        "score": 4.103174603174604,
+        "median": 0.07248664411754902,
+        "worst": 0.11817445772080884,
+        "n": 3,
+        "unit": "g",
+        "name": "hardest slow-down before a stop",
+        "baseline_median": 0.04612595247533525,
+        "compared_with": "all"
+      }
+    },
+    "starting": {
+      "start_peak_g": {
+        "score": 5.0,
+        "median": 0.0807903177340878,
+        "worst": 0.11329451558404299,
+        "n": 3,
+        "unit": "g",
+        "name": "hardest acceleration after a stop",
+        "baseline_median": 0.06363307939373963,
+        "compared_with": "all"
+      }
+    },
+    "turns": {
+      "turn_entry_kmh": {
+        "score": 6.454248366013072,
+        "median": 7.219666957855225,
+        "worst": 11.785137176513672,
+        "n": 4,
+        "unit": "km/h",
+        "name": "speed going into turns",
+        "baseline_median": 10.121047019958496,
+        "compared_with": "all"
+      }
+    }
+  },
+  "events": {
+    "stop": 3,
+    "u_turn": 3,
+    "right_turn": 1
+  },
+  "harsh_events": {},
+  "distance_km": 0.6161787509918213,
+  "tips": [
+    "You braked hard before stops (median 0.07 g, worst 0.12 g, typical 0.05 g). Start slowing down earlier and brake gradually."
+  ],
+  "vibration": true
+}

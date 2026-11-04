@@ -1,0 +1,1 @@
+Rule-based candidate interval counts\nRuns discovered: 1\nRuns processed: 1\nRuns failed: 0\n\nstraight: 10\nstop: 2\nstart: 2\nleft_turn: 6\nright_turn: 7\nu_turn: 2\nspeed_breaker: 89\n\nCandidate labels only; validate against existing human annotations.\n

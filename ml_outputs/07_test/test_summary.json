@@ -1,0 +1,110 @@
+{
+  "event_model": {
+    "name": "lgbm:sensor+video",
+    "accuracy": 0.9481147276828875,
+    "macro_f1": 0.8893478563447776,
+    "raw_accuracy": 0.9468256525942637,
+    "recall": {
+      "straight": 0.9667577413479053,
+      "stop": 0.9869791666666666,
+      "left_turn": 0.8725490196078431,
+      "right_turn": 0.8764044943820225,
+      "u_turn": 0.8152173913043478,
+      "speed_breaker": 0.7947019867549668
+    },
+    "precision": {
+      "straight": 0.9698492462311558,
+      "stop": 0.9668367346938775,
+      "left_turn": 0.8725490196078431,
+      "right_turn": 0.9017341040462428,
+      "u_turn": 0.9493670886075949,
+      "speed_breaker": 0.7142857142857143
+    },
+    "events": {
+      "stop": {
+        "n_true": 24,
+        "n_pred": 17,
+        "found": 24,
+        "correct_pred": 17
+      },
+      "left_turn": {
+        "n_true": 11,
+        "n_pred": 10,
+        "found": 10,
+        "correct_pred": 10
+      },
+      "right_turn": {
+        "n_true": 14,
+        "n_pred": 17,
+        "found": 11,
+        "correct_pred": 13
+      },
+      "u_turn": {
+        "n_true": 10,
+        "n_pred": 5,
+        "found": 5,
+        "correct_pred": 5
+      },
+      "speed_breaker": {
+        "n_true": 48,
+        "n_pred": 52,
+        "found": 42,
+        "correct_pred": 42
+      }
+    }
+  },
+  "sensor_model": {
+    "name": "lgbm:sensor",
+    "accuracy": 0.940380277151144,
+    "macro_f1": 0.8659167475503846,
+    "raw_accuracy": 0.9407025459233,
+    "recall": {
+      "straight": 0.9622040072859745,
+      "stop": 0.984375,
+      "left_turn": 0.8725490196078431,
+      "right_turn": 0.8595505617977528,
+      "u_turn": 0.717391304347826,
+      "speed_breaker": 0.7880794701986755
+    },
+    "precision": {
+      "straight": 0.9679340357306458,
+      "stop": 0.9642857142857143,
+      "left_turn": 0.7807017543859649,
+      "right_turn": 0.9,
+      "u_turn": 0.9705882352941176,
+      "speed_breaker": 0.6761363636363636
+    },
+    "events": {
+      "stop": {
+        "n_true": 24,
+        "n_pred": 17,
+        "found": 24,
+        "correct_pred": 17
+      },
+      "left_turn": {
+        "n_true": 11,
+        "n_pred": 11,
+        "found": 10,
+        "correct_pred": 10
+      },
+      "right_turn": {
+        "n_true": 14,
+        "n_pred": 17,
+        "found": 11,
+        "correct_pred": 13
+      },
+      "u_turn": {
+        "n_true": 10,
+        "n_pred": 4,
+        "found": 4,
+        "correct_pred": 4
+      },
+      "speed_breaker": {
+        "n_true": 48,
+        "n_pred": 56,
+        "found": 42,
+        "correct_pred": 42
+      }
+    }
+  }
+}

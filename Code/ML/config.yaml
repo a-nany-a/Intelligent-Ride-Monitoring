@@ -26,3 +26,132 @@ events:
   bump:
     vertical_accel_deviation_g: 0.35
     interval_padding_s: 0.5
+
+# ---------------------------------------------------------------------------
+# ML pipeline settings (Phases 2d-9). The rule thresholds above (events:) are used by p2_rule_labels.py.
+# Paths are relative to the repository root unless absolute.
+# ---------------------------------------------------------------------------
+paths:
+  runs_csv: runs                                   # labelled CSVs (git repo)
+  runs_video: ~/esw-m26-46_technomagic/runs        # .h264 + camera.pts (not in git); override per laptop: export ESW_RUNS_VIDEO=/path
+  outputs: ml_outputs
+  models: Code/ML/models
+  teammate_code: Code                              # Ananya's src/ package lives here
+
+# Some run folders were renamed in the repo; map repo name -> video folder name
+video_folder_alias:
+  run_20261018T150500: Aaron
+
+classes: [straight, stop, left_turn, right_turn, u_turn, speed_breaker]
+
+# Runs with violent IMU vibration (P9). Used for TRAINING ONLY, bump windows masked,
+# strong low-pass filter. Also auto-detected (median |accel| while moving > 1.6 g).
+vibration_runs:
+  - run_20261018T150500   # "Aaron"
+  - run_20261016T171847
+  - run_20261018T154542
+  - run_20261018T155402
+  - run_20261018T160306
+  - run_20261018T161137
+
+# Fixed ride-level split (G4). Vibration runs are always train.
+# Chosen so every class (incl. u_turn and speed_breaker) appears in val and test,
+# and both scooters (Oct 3/4 vs Oct 16/18) appear in every split.
+split:
+  val:  [run_20261004T170013, run_20261016T175118, run_20261018T163617, run_20261018T172449]
+  test: [run_20261003T172454, run_20261016T174457, run_20261018T164655, run_20261018T174914]
+  # everything else that is labelled -> train
+
+# Unlabelled medium-length runs (G11). We predict events on them (pseudo-labels for review);
+# they are NOT used for training unless reviewed.
+unlabelled_runs: []          # skipped (2026-11-04): unknown whether they were recorded on a scooter
+
+signal:
+  fs: 104.0                 # resample grid (Hz)
+  max_gap_s: 0.05           # IMU gap that invalidates a window
+  lp_acc_hz: 15.0           # low-pass for accelerometer (clean runs)
+  lp_gyro_hz: 10.0
+  lp_acc_hz_vibration: 3.0  # strong low-pass on vibration runs
+  lp_gyro_hz_vibration: 2.0
+  stationary_speed_kmh: 1.5
+  vibration_auto_g: 1.6
+
+window:
+  T: 156                    # samples (1.5 s at 104 Hz)  - G3
+  T_candidates: [104, 156, 208]
+  stride: 52                # 0.5 s
+  bump_center_s: 0.4        # window is "speed_breaker" if a bump sample lies within +-0.4 s of centre
+  min_purity: 0.6           # training windows must be >=60 % one label (or a bump window)
+  context_s: [3.0, 6.0, 12.0]   # centred context for heading-change features
+
+video:
+  flow_fps: 10.0            # optical flow (teammate's VisualMotionAnalyzer)
+  dino_fps: 5.0             # DINOv2 embeddings
+  dino_model: Code/ML/models/dinov2-small   # local copy of facebook/dinov2-small (falls back to HF)
+  dino_size: [280, 154]     # W, H (multiples of 14)
+  workers: 4
+  torch_threads: 3
+  hfov_deg: 66.0            # Pi Camera Module 3 standard (unconfirmed - H3); calibrated vs IMU anyway
+  dino_pca: 16
+
+lightgbm:
+  n_estimators: 600
+  learning_rate: 0.03
+  num_leaves: 15
+  max_depth: 5
+  min_child_samples: 20
+  subsample: 0.8
+  subsample_freq: 1
+  colsample_bytree: 0.7
+  reg_lambda: 1.0
+  early_stopping_rounds: 60
+
+tst:
+  d_model: 32
+  heads: 2
+  ff: 64
+  layers: 1
+  dropout: 0.1
+  attn_window: 7
+  lr: 0.001
+  weight_decay: 0.0001
+  epochs: 40
+  patience: 8
+  batch: 128
+  label_smoothing: 0.1
+  video_dropout: 0.4
+
+postprocess:                # window predictions -> events (ML model)
+  smooth_windows: 3          # majority vote over this many consecutive windows
+  min_event_s: {stop: 1.0, left_turn: 1.0, right_turn: 1.0, u_turn: 2.0, speed_breaker: 0.3}
+  uturn_promote_deg: 140     # turn event with |heading change| >= this -> u_turn  (G1)
+  uturn_demote_deg: 90       # u_turn event with |heading change| < this -> left/right
+  match_overlap: 0.3         # event-level scoring: IoU-ish overlap needed (bumps use +-1 s tolerance)
+  bump_tolerance_s: 1.0
+
+bump_detector:              # video-only speed-bump detector tuning (teammate's script)
+  match_tolerance_s: 1.0
+
+# Riding-quality score (ride_report.py). Each metric is scored 1-10 against the
+# distribution of the same metric over all events in the 22 labelled rides (the baseline):
+# 10 = smoother than every event in the dataset, 1 = rougher than every event.
+quality:
+  weights:                  # category weights for the overall score (renormalised if a category is missing)
+    smoothness: 0.30        # jerk while riding straight
+    braking: 0.25           # peak deceleration before stops
+    starting: 0.10          # peak acceleration after stops
+    turns: 0.20             # lateral g, entry speed, steering jerk
+    speed_breakers: 0.15    # crossing speed + vertical jolt
+  scoring: hybrid           # hybrid (default) | relative (old method: everything vs the 22-ride baseline)
+  absolute:                 # [fine, harsh] limits in g. Measured from GPS speed (1 Hz) / speed x yaw rate.
+    brake_peak_g: [0.15, 0.30]   # car telematics usually call >0.3-0.4 g "harsh"; GPS smooths short peaks,
+    start_peak_g: [0.15, 0.30]   #   so the limits are set a bit lower. QUESTION FOR THE PROFESSOR.
+    turn_lat_g: [0.20, 0.35]     # two-wheelers lean in turns; comfortable limit assumed lower than cars
+  info_only: [turn_entry_kmh]    # shown in the report but not scored (turn g-force already covers it)
+  experienced_runs: [run_20261018T165607, run_20261018T160306, run_20261004T171924]   # named by the team
+  min_categories: 3         # fewer measurable categories -> overall score marked PARTIAL, not ranked
+  tip_below: 5.0            # a category scoring below this (below typical) gets a tip
+  min_moving_kmh: 10        # straight-riding smoothness only counted above this speed
+  vehicles:                 # ride dates per scooter (H6: Oct 3/4 scooter differs from Oct 16/18)
+    scooter_oct3_4: [20261003, 20261004]
+    scooter_oct16_18: [20261016, 20261018]

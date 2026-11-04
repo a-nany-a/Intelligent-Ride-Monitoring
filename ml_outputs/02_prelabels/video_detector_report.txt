@@ -1,0 +1,32 @@
+VIDEO EVENT DETECTORS - before vs after tuning (event level)
+before = teammate's detectors with their current thresholds (but TRUE frame times)
+after  = same detectors, thresholds tuned on TRAIN rides + yaw calibrated to IMU + adaptive bump detector
+a real event counts as found if a detected event of the same type overlaps it (bumps: within +-1.0 s)
+yaw calibration: x2.00 (frame-by-frame least-squares fit would give x3.78), yaw offset removal: 40s running median
+
+== TRAIN rides (13)
+event           real | BEFORE detected  prec recall    F1 | AFTER detected  prec recall    F1
+stop              60 |              37  0.73   0.45  0.56 |             52  0.83   0.63  0.72
+left_turn         39 |              15  0.87   0.33  0.48 |             31  0.68   0.54  0.60
+right_turn        42 |              12  0.75   0.21  0.33 |             34  0.82   0.67  0.74
+u_turn            21 |              17  0.76   0.67  0.71 |             17  0.76   0.62  0.68
+speed_breaker     98 |             100  0.36   0.33  0.34 |            157  0.34   0.44  0.38
+mean F1              |                               0.49 |                              0.62
+
+== VAL rides (4)
+event           real | BEFORE detected  prec recall    F1 | AFTER detected  prec recall    F1
+stop              16 |              16  0.62   0.62  0.62 |             20  0.75   0.75  0.75
+left_turn          4 |               1  1.00   0.25  0.40 |              6  0.67   1.00  0.80
+right_turn         9 |               0  0.00   0.00  0.00 |              4  1.00   0.44  0.62
+u_turn             5 |               4  1.00   0.80  0.89 |              5  0.80   0.80  0.80
+speed_breaker     20 |              17  0.65   0.55  0.59 |             44  0.39   0.75  0.51
+mean F1              |                               0.50 |                              0.70
+
+== TEST rides (4)
+event           real | BEFORE detected  prec recall    F1 | AFTER detected  prec recall    F1
+stop              24 |              11  0.82   0.46  0.59 |             14  0.93   0.58  0.72
+left_turn         11 |               1  1.00   0.09  0.17 |             13  0.69   0.82  0.75
+right_turn        14 |               3  1.00   0.21  0.35 |             13  0.77   0.86  0.81
+u_turn            10 |               6  1.00   0.80  0.89 |              5  1.00   0.50  0.67
+speed_breaker     48 |              33  0.76   0.52  0.62 |             62  0.63   0.71  0.67
+mean F1              |                               0.52 |                              0.72

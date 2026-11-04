@@ -72,7 +72,7 @@ def main():
     lines += [f"{label}: {sum(x['label']==label for x in all_events)}" for label in labels]
     if failures: lines += ["", "Failures:"] + [f"- {name}: {msg}" for name,msg in failures]
     lines += ["", "Candidate labels only; validate against existing human annotations.", ""]
-    (out/"class_counts.txt").write_text("\\n".join(lines), encoding="utf-8")
+    (out/"class_counts.txt").write_text("\n".join(lines), encoding="utf-8")
     print(f"Wrote {len(all_events)} intervals to {out/'rule_labels.csv'}")
     return 1 if failures else 0
 

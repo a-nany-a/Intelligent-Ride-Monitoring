@@ -1,0 +1,31 @@
+{
+  "yaw_scale": 2.0,
+  "yaw_bias_s": 40.0,
+  "stop": {
+    "max_bg_mag": 0.8,
+    "max_road_mag": 1.0,
+    "max_bg_mag_loose": 0.1,
+    "min_duration_sec": 2.0,
+    "merge_gap_sec": 0.5
+  },
+  "turn": {
+    "min_yaw_rate": 4.0,
+    "min_peak_yaw_rate": 10.0,
+    "min_avg_yaw_rate": 2.0,
+    "min_turn_deg": 40.0,
+    "max_turn_deg": 140.0,
+    "max_turn_duration": 10.0,
+    "min_uturn_duration": 2.5,
+    "max_uturn_duration": 20.0,
+    "counter_steer_tolerance": 0.5,
+    "stationary_pause_tolerance": 2.5,
+    "uturn_threshold_deg": 140.0
+  },
+  "bump": {
+    "z_thresh": 5.5,
+    "refractory_sec": 1.0,
+    "max_yaw_rate": 1000000.0,
+    "min_road_mag": 1.2
+  },
+  "note": "written by Code/ML/p2_video_crosscheck.py; tuned on train rides; loaded by Code/main.py"
+}

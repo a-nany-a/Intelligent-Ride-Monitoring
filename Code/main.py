@@ -25,7 +25,7 @@ from src.frame_extractor import FrameExtractor
 from src.visual_motion import VisualMotionAnalyzer
 from src.turn_detector import TurnDetector
 from src.stop_detector import StopDetector
-from src.speed_bump_detector import SpeedBumpDetector
+from src.speed_bump_detector import SpeedBumpDetector, AdaptiveSpeedBumpDetector
 from src.event_merger import EventMerger
 from src.object_detector import ObjectDetector
 from src.object_tracker import ObjectTracker
@@ -72,6 +72,22 @@ def parse_args():
         help="Optional limit on video duration to process"
     )
     parser.add_argument(
+        "--pts",
+        type=str,
+        default=None,
+        help="camera.pts file -> use TRUE frame times (fixes drift from dropped frames)"
+    )
+    parser.add_argument(
+        "--legacy-bumps",
+        action="store_true",
+        help="use the original fixed-threshold speed bump detector"
+    )
+    parser.add_argument(
+        "--untuned",
+        action="store_true",
+        help="ignore ML/models/video_detector_params.json (use the hand-picked thresholds)"
+    )
+    parser.add_argument(
         "--render-video",
         action="store_true",
         help="Render annotated video with event banners and tracked object bounding boxes"
@@ -79,7 +95,8 @@ def parse_args():
     return parser.parse_args()
 
 
-def run_pipeline(video_path, fps=None, motion_fps=10.0, object_fps=2.0, output_dir="outputs", max_seconds=None, render_video=False):
+def run_pipeline(video_path, fps=None, motion_fps=10.0, object_fps=2.0, output_dir="outputs", max_seconds=None, render_video=False,
+                 pts_path=None, legacy_bumps=False, untuned=False):
     out_dir = Path(output_dir)
     out_dir.mkdir(parents=True, exist_ok=True)
 
@@ -94,11 +111,24 @@ def run_pipeline(video_path, fps=None, motion_fps=10.0, object_fps=2.0, output_d
     print(f"Format:       {res_w}x{res_h} @ {loader.fps:.1f} FPS")
 
     # 2. Extractors & Analyzers
-    motion_extractor = FrameExtractor(loader, target_fps=motion_fps)
+    pts_s = None
+    if pts_path:
+        pts_s = np.array([float(x) for x in open(pts_path).read().split("\n")[1:] if x.strip()]) / 1000.0
+        print(f"Timing:       true frame times from {pts_path} ({len(pts_s)} frames)")
+    motion_extractor = FrameExtractor(loader, target_fps=motion_fps, pts_s=pts_s)
     motion_analyzer = VisualMotionAnalyzer()
-    turn_detector = TurnDetector()
-    stop_detector = StopDetector()
-    bump_detector = SpeedBumpDetector()
+    # Thresholds tuned against the hand-labelled rides (Code/ML/p2_video_crosscheck.py)
+    tuned = {}
+    params_file = PROJECT_ROOT / "ML" / "models" / "video_detector_params.json"
+    if params_file.exists() and not untuned:
+        tuned = json.load(open(params_file))
+        print(f"Detectors:    tuned thresholds from {params_file.name} (yaw scale {tuned.get('yaw_scale', 1.0):.2f})")
+    turn_detector = TurnDetector(**tuned.get("turn", {}))
+    stop_detector = StopDetector(**tuned.get("stop", {}))
+    if legacy_bumps:
+        bump_detector = SpeedBumpDetector()
+    else:
+        bump_detector = AdaptiveSpeedBumpDetector(load_tuned=not untuned)
     event_merger = EventMerger()
 
     print(f"Sampling:     Motion @ {motion_extractor.actual_sampled_fps:.1f} FPS")
@@ -130,6 +160,18 @@ def run_pipeline(video_path, fps=None, motion_fps=10.0, object_fps=2.0, output_d
 
     # 4. Stage 2: Event Detection (Turn, Stop, Bump, Merge)
     print("\n[Stage 2/3] Detecting driving events across temporal timeline...")
+    if tuned:
+        # rescale camera yaw to real heading change and use the tuned stationary test
+        k = tuned.get("yaw_scale", 1.0)
+        bias = np.zeros(len(motion_records))
+        if tuned.get("yaw_bias_s"):   # remove constant camera yaw offset (running median)
+            yaws = np.array([r["yaw_rate_dps"] for r in motion_records])
+            h = max(1, int(tuned["yaw_bias_s"] * motion_fps / 2))
+            bias = np.array([np.median(yaws[max(0, i - h): i + h + 1]) for i in range(len(yaws))])
+        for rec, b in zip(motion_records, bias):
+            rec["yaw_rate_dps"] = (rec["yaw_rate_dps"] - b) * k
+            rec["yaw_delta_deg"] = (rec["yaw_delta_deg"] - b * rec.get("dt", 0.1)) * k
+            rec["is_stationary"] = stop_detector._is_stationary(rec)
     stops = stop_detector.detect_stops(motion_records)
     turns = turn_detector.detect_turns(motion_records)
     bumps = bump_detector.detect_speed_bumps(motion_records)
@@ -144,7 +186,7 @@ def run_pipeline(video_path, fps=None, motion_fps=10.0, object_fps=2.0, output_d
 
     # 5. Stage 3: Object Detection & Tracking
     print("\n[Stage 3/3] Running YOLO object detection and tracking...")
-    obj_extractor = FrameExtractor(loader, target_fps=object_fps)
+    obj_extractor = FrameExtractor(loader, target_fps=object_fps, pts_s=pts_s)
     detector = ObjectDetector(model_path=YOLO_MODEL_PATH)
     tracker = ObjectTracker()
 
@@ -334,5 +376,8 @@ if __name__ == "__main__":
         object_fps=args.object_fps,
         output_dir=args.output_dir,
         max_seconds=args.max_seconds,
-        render_video=args.render_video
+        render_video=args.render_video,
+        pts_path=args.pts,
+        legacy_bumps=args.legacy_bumps,
+        untuned=args.untuned
     )

@@ -1,0 +1,59 @@
+{
+  "run": "run_20261018T155402",
+  "scoring": "relative",
+  "overall": 5.555435305435305,
+  "partial": false,
+  "categories": {
+    "braking": 6.051587301587301,
+    "starting": 5.055555555555556,
+    "turns": 5.185185185185185
+  },
+  "details": {
+    "braking": {
+      "brake_peak_g": {
+        "score": 6.051587301587301,
+        "median": 0.02655815801626029,
+        "worst": 0.06494197467152901,
+        "n": 6,
+        "unit": "g",
+        "name": "hardest slow-down before a stop",
+        "baseline_median": 0.04612595247533525,
+        "compared_with": "all"
+      }
+    },
+    "starting": {
+      "start_peak_g": {
+        "score": 5.055555555555556,
+        "median": 0.04931773461714851,
+        "worst": 0.16661496108386553,
+        "n": 6,
+        "unit": "g",
+        "name": "hardest acceleration after a stop",
+        "baseline_median": 0.06363307939373963,
+        "compared_with": "all"
+      }
+    },
+    "turns": {
+      "turn_entry_kmh": {
+        "score": 5.185185185185185,
+        "median": 9.520872116088867,
+        "worst": 16.107133865356445,
+        "n": 9,
+        "unit": "km/h",
+        "name": "speed going into turns",
+        "baseline_median": 10.121047019958496,
+        "compared_with": "all"
+      }
+    }
+  },
+  "events": {
+    "stop": 6,
+    "left_turn": 5,
+    "right_turn": 3,
+    "u_turn": 1
+  },
+  "harsh_events": {},
+  "distance_km": 1.8518040180206299,
+  "tips": [],
+  "vibration": true
+}

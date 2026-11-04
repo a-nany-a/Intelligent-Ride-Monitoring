@@ -1,0 +1,109 @@
+{
+  "run": "run_20261018T164655",
+  "scoring": "hybrid",
+  "overall": 7.680425311502011,
+  "partial": false,
+  "categories": {
+    "smoothness": 6.074519230769231,
+    "braking": 10.0,
+    "starting": 10.0,
+    "turns": 7.544642467233244,
+    "speed_breakers": 5.660940325497288
+  },
+  "details": {
+    "smoothness": {
+      "straight_jerk": {
+        "score": 6.074519230769231,
+        "median": 0.2724040256393871,
+        "worst": 0.4110651376264854,
+        "n": 13,
+        "unit": "g/s",
+        "name": "jerkiness while riding straight",
+        "baseline_median": 0.29764556480094784,
+        "compared_with": "scooter_oct16_18"
+      }
+    },
+    "braking": {
+      "brake_peak_g": {
+        "score": 10.0,
+        "median": 0.0792595760648654,
+        "worst": 0.12977461423963815,
+        "n": 3,
+        "unit": "g",
+        "name": "hardest slow-down before a stop",
+        "baseline_median": 0.04612595247533525,
+        "compared_with": "all"
+      }
+    },
+    "starting": {
+      "start_peak_g": {
+        "score": 10.0,
+        "median": 0.09481668455644521,
+        "worst": 0.1361391895008812,
+        "n": 3,
+        "unit": "g",
+        "name": "hardest acceleration after a stop",
+        "baseline_median": 0.06363307939373963,
+        "compared_with": "all"
+      }
+    },
+    "turns": {
+      "turn_lat_g": {
+        "score": 9.829242651168391,
+        "median": 0.1373729418822159,
+        "worst": 0.2313055139524617,
+        "n": 11,
+        "unit": "g",
+        "name": "sideways g-force in turns",
+        "baseline_median": 0.1309750573356881,
+        "compared_with": "scooter_oct16_18"
+      },
+      "turn_steer_jerk": {
+        "score": 5.260042283298097,
+        "median": 23.481509408642957,
+        "worst": 44.81307188552012,
+        "n": 11,
+        "unit": "deg/s^2",
+        "name": "jerky steering in turns",
+        "baseline_median": 26.627006898638008,
+        "compared_with": "scooter_oct16_18"
+      }
+    },
+    "speed_breakers": {
+      "bump_speed_kmh": {
+        "score": 6.334867663981587,
+        "median": 9.002992630004883,
+        "worst": 14.698345184326172,
+        "n": 11,
+        "unit": "km/h",
+        "name": "speed over speed breakers",
+        "baseline_median": 11.30542516708374,
+        "compared_with": "all"
+      },
+      "bump_jolt_g": {
+        "score": 4.987012987012988,
+        "median": 1.3031626926940576,
+        "worst": 2.520701152639611,
+        "n": 11,
+        "unit": "g",
+        "name": "vertical jolt over speed breakers",
+        "baseline_median": 1.4518883500173474,
+        "compared_with": "scooter_oct16_18"
+      }
+    }
+  },
+  "events": {
+    "speed_breaker": 11,
+    "right_turn": 8,
+    "stop": 3,
+    "left_turn": 3
+  },
+  "harsh_events": {
+    "brake_peak_g": 0,
+    "start_peak_g": 0,
+    "turn_lat_g": 0
+  },
+  "distance_km": 1.8143812417984009,
+  "tips": [],
+  "vibration": false
+}

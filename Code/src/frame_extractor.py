@@ -7,8 +7,12 @@ class FrameExtractor:
     Extracts or streams video frames at a specified target frame rate.
     Avoids loading all frames into memory or cluttering disk when streaming.
     """
-    def __init__(self, video_loader, target_fps=10.0):
+    def __init__(self, video_loader, target_fps=10.0, pts_s=None):
+        """pts_s: optional array of TRUE frame times in seconds (from camera.pts).
+        Without it, time = frame_idx / fps, which drifts by 6-12 s on long rides
+        because the Pi drops frames."""
         self.loader = video_loader
+        self.pts_s = pts_s
         self.target_fps = target_fps
         self.video_fps = self.loader.fps
         # Calculate step in video frames
@@ -30,7 +34,10 @@ class FrameExtractor:
                     break
 
                 if frame_idx % self.frame_step == 0:
-                    timestamp = frame_idx / self.video_fps
+                    if self.pts_s is not None and frame_idx < len(self.pts_s):
+                        timestamp = float(self.pts_s[frame_idx])
+                    else:
+                        timestamp = frame_idx / self.video_fps
                     if max_seconds is not None and timestamp > max_seconds:
                         break
                     yield timestamp, frame_idx, frame
