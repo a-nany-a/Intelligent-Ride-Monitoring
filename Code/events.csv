@@ -1,7 +1,22 @@
 label,start_time,end_time,duration,confidence,visual_evidence
-STOP,1.8,11.2,9.4,0.95,Zero or near-zero scene optical flow sustained for 9.4s (avg bg flow: 0.04px).
-STRAIGHT,11.2,164.8,153.6,0.92,Forward translation with stable heading maintained for 153.6s.
-U_TURN,164.8,182.6,17.8,0.98,Sustained visual scene rotation of -126.2° (right-handed) over 17.8s with peak yaw rate 42.8°/s indicating complete heading reversal.
-STRAIGHT,182.6,218.2,35.6,0.92,Forward translation with stable heading maintained for 35.6s.
-LEFT,218.2,223.1,4.9,0.81,Road trajectory and camera viewpoint rotated +29.9° to the left over 4.9s (peak yaw rate 28.9°/s).
-STRAIGHT,223.1,237.0,13.9,0.92,Forward translation with stable heading maintained for 13.9s.
+STOP,0.3,2.1,1.8,0.87,Stationary visual scene sustained across all axes for 1.8s (avg bg flow: 0.13px).
+STRAIGHT,2.1,5.5,3.4,0.92,Forward translation with stable heading maintained for 3.4s.
+STOP,5.5,10.1,4.6,0.91,Stationary visual scene sustained across all axes for 4.6s (avg bg flow: 0.09px).
+STRAIGHT,10.1,13.8,3.7,0.92,Forward translation with stable heading maintained for 3.7s.
+STOP,13.8,15.4,1.6,0.81,Stationary visual scene sustained across all axes for 1.6s (avg bg flow: 0.18px).
+STRAIGHT,15.4,42.3,26.9,0.92,Forward translation with stable heading maintained for 26.9s.
+STOP,42.3,44.5,2.2,0.98,Stationary visual scene sustained across all axes for 2.2s (avg bg flow: 0.02px).
+STRAIGHT,44.5,47.4,2.9,0.92,Forward translation with stable heading maintained for 2.9s.
+SPEED_BUMP,47.4,48.2,0.8,0.87,"Confirmed biphasic pitch oscillation (pos +9.6°/s -> neg -13.4°/s, P2P 23.1°/s, dy 8.0px) with sign change, consistent with axle crossing a speed bump."
+STRAIGHT,48.2,82.2,34.0,0.92,Forward translation with stable heading maintained for 34.0s.
+U_TURN,82.2,89.6,7.4,0.93,Sustained visual scene rotation of -102.2° (right-handed) over 7.4s with peak yaw rate 28.5°/s indicating complete heading reversal.
+STRAIGHT,89.6,122.8,33.2,0.92,Forward translation with stable heading maintained for 33.2s.
+SPEED_BUMP,122.8,124.2,1.4,0.97,"Confirmed biphasic pitch oscillation (pos +4.7°/s -> neg -29.5°/s, P2P 34.2°/s, dy 17.7px) with sign change, consistent with axle crossing a speed bump."
+STRAIGHT,124.2,151.8,27.6,0.92,Forward translation with stable heading maintained for 27.6s.
+RIGHT,151.8,158.7,6.9,0.94,Road trajectory and camera viewpoint rotated -72.1° to the right over 6.9s (peak yaw rate 36.1°/s).
+STRAIGHT,158.7,173.6,14.9,0.92,Forward translation with stable heading maintained for 14.9s.
+STOP,173.6,178.9,5.3,0.84,Stationary visual scene sustained across all axes for 5.3s (avg bg flow: 0.15px).
+STRAIGHT,178.9,185.2,6.3,0.92,Forward translation with stable heading maintained for 6.3s.
+LEFT,185.2,187.1,1.9,0.77,Road trajectory and camera viewpoint rotated +17.7° to the left over 1.9s (peak yaw rate 18.5°/s).
+STRAIGHT,187.1,195.5,8.4,0.92,Forward translation with stable heading maintained for 8.4s.
+STOP,195.5,206.2,10.7,0.9,Stationary visual scene sustained across all axes for 10.7s (avg bg flow: 0.09px).

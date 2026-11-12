@@ -1,117 +1,4 @@
-import json
-from pathlib import Path
-
 import numpy as np
-
-
-class AdaptiveSpeedBumpDetector:
-    """
-    Speed bump detector with ADAPTIVE thresholds (replaces the fixed-threshold version
-    below, which detected either far too many or far too few bumps depending on the road).
-
-    Why the old one failed
-    ----------------------
-    Fixed limits (p2p pitch >= 9.5 deg/s, dy >= 3.5 px) mean: on a rough road / with camera
-    shake *every* second crosses them (too many); with the threshold raised, real bumps on
-    a smooth road are missed (too few). The noise level changes ride by ride and minute by minute.
-
-    What this one does
-    ------------------
-    1. High-pass the video pitch rate (remove slow drift from hills / lean).
-    2. Divide the pitch "kick" by the LOCAL noise level of the last/next ~20 s
-       (robust MAD) -> a z-score. A bump must stand out from *its own* road, not from a
-       global constant.
-    3. Must be moving, not turning hard (body roll in turns looks like pitch).
-    4. Non-maximum suppression: only the strongest peak within `refractory_sec` is kept
-       (front + rear wheel of one bump = one event).
-    5. The thresholds are tuned against the 184 hand-labelled speed breakers
-       (Code/ML/p2_bump_tuning.py) and loaded from bump_detector_params.json if present.
-    """
-    PARAMS_FILE = Path(__file__).resolve().parents[1] / "ML" / "models" / "bump_detector_params.json"
-
-    def __init__(self, z_thresh=4.0, refractory_sec=2.0, max_yaw_rate=12.0, local_window_sec=20.0,
-                 peak_half_window_sec=0.35, min_road_mag=0.8, half_width_sec=0.5, load_tuned=True):
-        self.z_thresh = z_thresh
-        self.refractory_sec = refractory_sec
-        self.max_yaw_rate = max_yaw_rate
-        self.local_window_sec = local_window_sec
-        self.peak_half_window_sec = peak_half_window_sec
-        self.min_road_mag = min_road_mag
-        self.half_width_sec = half_width_sec
-        if load_tuned and self.PARAMS_FILE.exists():
-            for k, v in json.load(open(self.PARAMS_FILE)).get("params", {}).items():
-                setattr(self, k, v)
-
-    @staticmethod
-    def _rolling(x, k, fn):
-        n = len(x)
-        out = np.empty(n)
-        h = k // 2
-        for i in range(n):
-            out[i] = fn(x[max(0, i - h): i + h + 1])
-        return out
-
-    def score(self, motion_records):
-        """Per-record bump score (z-score of the local pitch kick). Exposed for tuning/plots."""
-        t = np.array([r["timestamp"] for r in motion_records], float)
-        pitch = np.array([r.get("pitch_rate_dps", 0.0) for r in motion_records], float)
-        if len(t) < 10:
-            return t, np.zeros(len(t))
-        dt = float(np.median(np.diff(t)))
-        # 1. high-pass: remove a 1.5 s running median
-        hp = pitch - self._rolling(pitch, max(3, int(1.5 / dt)), np.median)
-        # 2. peak-to-peak inside +-peak_half_window
-        k = max(1, int(round(self.peak_half_window_sec / dt)))
-        p2p = self._rolling(hp, 2 * k + 1, lambda w: w.max() - w.min())
-        # 3. local noise level (robust), computed on a coarse grid for speed
-        step = max(1, int(1.0 / dt))
-        L = max(5, int(self.local_window_sec / dt))
-        grid = np.arange(0, len(p2p), step)
-        med = np.array([np.median(p2p[max(0, g - L // 2): g + L // 2 + 1]) for g in grid])
-        mad = np.array([np.median(np.abs(p2p[max(0, g - L // 2): g + L // 2 + 1] - m)) for g, m in zip(grid, med)])
-        med = np.interp(np.arange(len(p2p)), grid, med)
-        mad = np.interp(np.arange(len(p2p)), grid, mad) * 1.4826 + 1e-3
-        return t, (p2p - med) / mad
-
-    def arrays(self, motion_records):
-        """Everything the decision needs, computed once (lets the tuner try many thresholds fast)."""
-        t, z = self.score(motion_records)
-        yaw = np.array([abs(r.get("yaw_rate_dps", 0.0)) for r in motion_records])
-        road = np.array([r.get("road_mag", 1.0) for r in motion_records])
-        stat = np.array([bool(r.get("is_stationary", False)) for r in motion_records])
-        dt = float(np.median(np.diff(t))) if len(t) > 1 else 0.1
-        k = max(1, int(round(0.5 / dt)))
-        yaw_win = self._rolling(yaw, 2 * k + 1, np.max) if len(t) else yaw
-        return dict(t=t, z=z, yaw_win=yaw_win, road=road, stat=stat)
-
-    def detect_speed_bumps(self, motion_records):
-        if len(motion_records) < 10:
-            return []
-        return self.detect_from_arrays(**self.arrays(motion_records))
-
-    def detect_from_arrays(self, t, z, yaw_win, road, stat):
-        ok = (z >= self.z_thresh) & ~stat & (road >= self.min_road_mag) & (yaw_win <= self.max_yaw_rate)
-        cand = np.flatnonzero(ok)
-        # non-maximum suppression
-        cand = cand[np.argsort(-z[cand])]
-        taken = []
-        for i in cand:
-            if all(abs(t[i] - t[j]) > self.refractory_sec for j in taken):
-                taken.append(i)
-        events = []
-        for i in sorted(taken):
-            conf = float(min(0.97, 0.6 + 0.05 * (z[i] - self.z_thresh)))
-            events.append({
-                "label": "SPEED_BUMP",
-                "start_time": round(max(0.0, t[i] - self.half_width_sec), 2),
-                "end_time": round(t[i] + self.half_width_sec, 2),
-                "duration": round(2 * self.half_width_sec, 2),
-                "peak_time": round(float(t[i]), 2),
-                "confidence": round(conf, 2),
-                "visual_evidence": (f"Pitch kick {z[i]:.1f}x above the local road-noise level "
-                                    f"while moving straight (adaptive threshold {self.z_thresh:.1f}).")
-            })
-        return events
 
 
 class SpeedBumpDetector:
@@ -138,6 +25,7 @@ class SpeedBumpDetector:
         merge_gap_sec=2.0,         # Merge front- and rear-axle hits of the same bump
         max_bump_duration=2.5,     # Physical cap on crossing duration for one bump (seconds)
         min_bump_separation=2.8,   # Minimum time (s) between separate speed bumps on a road
+        **kwargs,                  # Absorb extra params from video_detector_params.json (e.g. min_pitch_accel)
     ):
         self.min_pos_pitch_rate = min_pos_pitch_rate
         self.min_neg_pitch_rate = min_neg_pitch_rate
@@ -278,3 +166,16 @@ class SpeedBumpDetector:
                 f"with sign change, consistent with axle crossing a speed bump."
             ),
         }
+
+
+class AdaptiveSpeedBumpDetector(SpeedBumpDetector):
+    """
+    Backward-compatible alias for SpeedBumpDetector.
+    The old adaptive (z-score) approach has been replaced by the
+    physically-grounded biphasic pitch-jerk method in SpeedBumpDetector.
+    This subclass exists so that main.py can still import both names.
+    """
+
+    def __init__(self, *args, load_tuned=False, **kwargs):
+        # load_tuned is accepted but ignored — params come from video_detector_params.json
+        super().__init__(*args, **kwargs)

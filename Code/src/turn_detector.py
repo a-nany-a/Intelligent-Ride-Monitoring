@@ -36,6 +36,7 @@ class TurnDetector:
         max_uturn_duration=25.0,      # Maximum duration for U-turn (s)
         counter_steer_tolerance=1.5,  # Seconds of opposite steering to absorb during a maneuver
         stationary_pause_tolerance=2.5,  # Seconds of stationary pause to absorb (waiting in turn)
+        **kwargs,                      # Absorb extra params from video_detector_params.json
     ):
         self.min_yaw_rate = min_yaw_rate
         self.min_peak_yaw_rate = min_peak_yaw_rate

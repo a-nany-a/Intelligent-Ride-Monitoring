@@ -1,52 +1,175 @@
 [
     {
         "label": "STOP",
-        "start_time": 1.8,
-        "end_time": 11.2,
-        "duration": 9.4,
-        "confidence": 0.95,
-        "visual_evidence": "Zero or near-zero scene optical flow sustained for 9.4s (avg bg flow: 0.04px)."
+        "start_time": 0.3,
+        "end_time": 2.1,
+        "duration": 1.8,
+        "confidence": 0.87,
+        "visual_evidence": "Stationary visual scene sustained across all axes for 1.8s (avg bg flow: 0.13px)."
     },
     {
         "label": "STRAIGHT",
-        "start_time": 11.2,
-        "end_time": 164.8,
-        "duration": 153.6,
+        "start_time": 2.1,
+        "end_time": 5.5,
+        "duration": 3.4,
         "confidence": 0.92,
-        "visual_evidence": "Forward translation with stable heading maintained for 153.6s."
+        "visual_evidence": "Forward translation with stable heading maintained for 3.4s."
+    },
+    {
+        "label": "STOP",
+        "start_time": 5.5,
+        "end_time": 10.1,
+        "duration": 4.6,
+        "confidence": 0.91,
+        "visual_evidence": "Stationary visual scene sustained across all axes for 4.6s (avg bg flow: 0.09px)."
+    },
+    {
+        "label": "STRAIGHT",
+        "start_time": 10.1,
+        "end_time": 13.8,
+        "duration": 3.7,
+        "confidence": 0.92,
+        "visual_evidence": "Forward translation with stable heading maintained for 3.7s."
+    },
+    {
+        "label": "STOP",
+        "start_time": 13.8,
+        "end_time": 15.4,
+        "duration": 1.6,
+        "confidence": 0.81,
+        "visual_evidence": "Stationary visual scene sustained across all axes for 1.6s (avg bg flow: 0.18px)."
+    },
+    {
+        "label": "STRAIGHT",
+        "start_time": 15.4,
+        "end_time": 42.3,
+        "duration": 26.9,
+        "confidence": 0.92,
+        "visual_evidence": "Forward translation with stable heading maintained for 26.9s."
+    },
+    {
+        "label": "STOP",
+        "start_time": 42.3,
+        "end_time": 44.5,
+        "duration": 2.2,
+        "confidence": 0.98,
+        "visual_evidence": "Stationary visual scene sustained across all axes for 2.2s (avg bg flow: 0.02px)."
+    },
+    {
+        "label": "STRAIGHT",
+        "start_time": 44.5,
+        "end_time": 47.4,
+        "duration": 2.9,
+        "confidence": 0.92,
+        "visual_evidence": "Forward translation with stable heading maintained for 2.9s."
+    },
+    {
+        "label": "SPEED_BUMP",
+        "start_time": 47.4,
+        "end_time": 48.2,
+        "duration": 0.8,
+        "peak_time": 47.8,
+        "confidence": 0.87,
+        "visual_evidence": "Confirmed biphasic pitch oscillation (pos +9.6\u00b0/s -> neg -13.4\u00b0/s, P2P 23.1\u00b0/s, dy 8.0px) with sign change, consistent with axle crossing a speed bump."
+    },
+    {
+        "label": "STRAIGHT",
+        "start_time": 48.2,
+        "end_time": 82.2,
+        "duration": 34.0,
+        "confidence": 0.92,
+        "visual_evidence": "Forward translation with stable heading maintained for 34.0s."
     },
     {
         "label": "U_TURN",
-        "start_time": 164.8,
-        "end_time": 182.6,
-        "duration": 17.8,
-        "accumulated_degrees": -126.2,
-        "confidence": 0.98,
-        "visual_evidence": "Sustained visual scene rotation of -126.2\u00b0 (right-handed) over 17.8s with peak yaw rate 42.8\u00b0/s indicating complete heading reversal."
+        "start_time": 82.2,
+        "end_time": 89.6,
+        "duration": 7.4,
+        "accumulated_degrees": -102.2,
+        "confidence": 0.93,
+        "visual_evidence": "Sustained visual scene rotation of -102.2\u00b0 (right-handed) over 7.4s with peak yaw rate 28.5\u00b0/s indicating complete heading reversal."
     },
     {
         "label": "STRAIGHT",
-        "start_time": 182.6,
-        "end_time": 218.2,
-        "duration": 35.6,
+        "start_time": 89.6,
+        "end_time": 122.8,
+        "duration": 33.2,
         "confidence": 0.92,
-        "visual_evidence": "Forward translation with stable heading maintained for 35.6s."
+        "visual_evidence": "Forward translation with stable heading maintained for 33.2s."
+    },
+    {
+        "label": "SPEED_BUMP",
+        "start_time": 122.8,
+        "end_time": 124.2,
+        "duration": 1.4,
+        "peak_time": 123.4,
+        "confidence": 0.97,
+        "visual_evidence": "Confirmed biphasic pitch oscillation (pos +4.7\u00b0/s -> neg -29.5\u00b0/s, P2P 34.2\u00b0/s, dy 17.7px) with sign change, consistent with axle crossing a speed bump."
+    },
+    {
+        "label": "STRAIGHT",
+        "start_time": 124.2,
+        "end_time": 151.8,
+        "duration": 27.6,
+        "confidence": 0.92,
+        "visual_evidence": "Forward translation with stable heading maintained for 27.6s."
+    },
+    {
+        "label": "RIGHT",
+        "start_time": 151.8,
+        "end_time": 158.7,
+        "duration": 6.9,
+        "accumulated_degrees": -72.1,
+        "confidence": 0.94,
+        "visual_evidence": "Road trajectory and camera viewpoint rotated -72.1\u00b0 to the right over 6.9s (peak yaw rate 36.1\u00b0/s)."
+    },
+    {
+        "label": "STRAIGHT",
+        "start_time": 158.7,
+        "end_time": 173.6,
+        "duration": 14.9,
+        "confidence": 0.92,
+        "visual_evidence": "Forward translation with stable heading maintained for 14.9s."
+    },
+    {
+        "label": "STOP",
+        "start_time": 173.6,
+        "end_time": 178.9,
+        "duration": 5.3,
+        "confidence": 0.84,
+        "visual_evidence": "Stationary visual scene sustained across all axes for 5.3s (avg bg flow: 0.15px)."
+    },
+    {
+        "label": "STRAIGHT",
+        "start_time": 178.9,
+        "end_time": 185.2,
+        "duration": 6.3,
+        "confidence": 0.92,
+        "visual_evidence": "Forward translation with stable heading maintained for 6.3s."
     },
     {
         "label": "LEFT",
-        "start_time": 218.2,
-        "end_time": 223.1,
-        "duration": 4.9,
-        "accumulated_degrees": 29.9,
-        "confidence": 0.81,
-        "visual_evidence": "Road trajectory and camera viewpoint rotated +29.9\u00b0 to the left over 4.9s (peak yaw rate 28.9\u00b0/s)."
+        "start_time": 185.2,
+        "end_time": 187.1,
+        "duration": 1.9,
+        "accumulated_degrees": 17.7,
+        "confidence": 0.77,
+        "visual_evidence": "Road trajectory and camera viewpoint rotated +17.7\u00b0 to the left over 1.9s (peak yaw rate 18.5\u00b0/s)."
     },
     {
         "label": "STRAIGHT",
-        "start_time": 223.1,
-        "end_time": 237.0,
-        "duration": 13.9,
+        "start_time": 187.1,
+        "end_time": 195.5,
+        "duration": 8.4,
         "confidence": 0.92,
-        "visual_evidence": "Forward translation with stable heading maintained for 13.9s."
+        "visual_evidence": "Forward translation with stable heading maintained for 8.4s."
+    },
+    {
+        "label": "STOP",
+        "start_time": 195.5,
+        "end_time": 206.2,
+        "duration": 10.7,
+        "confidence": 0.9,
+        "visual_evidence": "Stationary visual scene sustained across all axes for 10.7s (avg bg flow: 0.09px)."
     }
 ]

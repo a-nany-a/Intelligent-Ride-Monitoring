@@ -1,20 +1,19 @@
 class StopDetector:
     """
-    Detects stationary vehicle periods from temporal visual motion signals.
+    Detects stationary vehicle periods from temporal visual motion signals
+    and multi-axis angular rates.
 
     Two-tier stationary logic
     -------------------------
     The primary signal is the background optical-flow magnitude (sky / distant
-    scene).  The road-region magnitude is a supporting signal.  Requiring BOTH
-    to be below threshold is too strict when road texture is low (grey wet
-    tarmac, night scenes) — in those conditions the road flow is noisy even
-    when the vehicle is completely still.
+    scene). The road-region magnitude is a supporting signal.
+    Both tiers require angular rotation rates (yaw, pitch) to be calm.
 
-    We now use a tiered rule:
-      * STRONG_STOP : bg_mag < bg_thresh AND road_mag < road_thresh
-        (original strict condition — high confidence)
-      * WEAK_STOP   : bg_mag < bg_thresh_loose
-        (background alone is near-zero — the road metric is unreliable)
+    We use a tiered rule:
+      * STRONG_STOP : bg_mag < max_bg_mag AND road_mag < max_road_mag
+        (high confidence)
+      * WEAK_STOP   : bg_mag < max_bg_mag_loose
+        (background alone is near-zero — road texture might be featureless or noisy)
     Both tiers must be sustained for min_duration_sec.
     """
 
@@ -22,12 +21,13 @@ class StopDetector:
         self,
         min_duration_sec=1.5,
         # Strong-stop thresholds (both must pass)
-        max_bg_mag=0.35,
-        max_road_mag=0.60,
+        max_bg_mag=0.38,
+        max_road_mag=0.65,
         # Weak-stop threshold (background only)
-        max_bg_mag_loose=0.25,
+        max_bg_mag_loose=0.22,
         # Merge adjacent stops with a gap smaller than this (seconds)
         merge_gap_sec=1.5,
+        **kwargs
     ):
         self.min_duration_sec  = min_duration_sec
         self.max_bg_mag        = max_bg_mag
@@ -37,9 +37,16 @@ class StopDetector:
 
     # ------------------------------------------------------------------
     def _is_stationary(self, rec):
-        """Returns True if the frame looks stationary under either tier."""
+        """Returns True if the frame looks stationary across axes and flow."""
         bg   = rec.get("bg_mag", 0.0)
         road = rec.get("road_mag", 0.0)
+        yaw  = abs(rec.get("yaw_rate_dps", 0.0))
+        pitch = abs(rec.get("pitch_rate_dps", 0.0))
+
+        # Vehicle cannot be stopped if rotating or pitching
+        if yaw > 3.5 or pitch > 4.0:
+            return False
+
         strong = (bg < self.max_bg_mag) and (road < self.max_road_mag)
         weak   = (bg < self.max_bg_mag_loose)
         return strong or weak
@@ -48,7 +55,7 @@ class StopDetector:
     def detect_stops(self, motion_records):
         """
         Scans a chronological list of motion records and returns STOP event
-        intervals.  Adjacent stop periods separated by a tiny gap are merged.
+        intervals. Adjacent stop periods separated by a tiny gap are merged.
         """
         # --- Pass 1: collect raw stop segments ---
         raw_stops = []
@@ -86,7 +93,6 @@ class StopDetector:
         merged = []
         for seg in raw_stops:
             if merged and (seg[0] - merged[-1][1]) <= self.merge_gap_sec:
-                # Merge into the previous segment
                 prev = merged[-1]
                 merged[-1] = (prev[0], seg[1], prev[2] + seg[2])
             else:
@@ -107,7 +113,7 @@ class StopDetector:
                 "duration":       round(duration, 2),
                 "confidence":     round(confidence, 2),
                 "visual_evidence": (
-                    f"Zero or near-zero scene optical flow sustained for "
+                    f"Stationary visual scene sustained across all axes for "
                     f"{duration:.1f}s (avg bg flow: {avg_mag:.2f}px)."
                 ),
             })

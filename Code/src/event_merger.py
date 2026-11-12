@@ -3,13 +3,13 @@ class EventMerger:
     Harmonizes, deduplicates, and compiles temporal events from
     different detectors into a clean, coherent chronological timeline.
     """
-    def __init__(self, min_straight_duration=2.0):
+    def __init__(self, min_straight_duration=1.2):
         self.min_straight_duration = min_straight_duration
 
     def merge_and_fill(self, raw_events, total_duration, motion_records=None):
         """
         Merges overlapping events according to strict physical precedence:
-        1. U_TURN suppresses any turns or speed bumps inside its window.
+        1. U_TURN suppresses any standard turns inside its window.
         2. STOP suppresses any motion events inside its window.
         3. SPEED_BUMP events are preserved as discrete physical crossings.
         4. STRAIGHT intervals fill the forward driving gaps.
@@ -30,38 +30,38 @@ class EventMerger:
         turns = [e for e in raw_events if e["label"] in ("LEFT", "RIGHT")]
         bumps = [e for e in raw_events if e["label"] == "SPEED_BUMP"]
 
-        # 2. Filter turns & bumps that fall inside or overlap U-turns / stops
+        # 2. Filter turns that fall inside U-turns or stops
         valid_turns = []
         for t in turns:
             inside_uturn = any(
-                max(t["start_time"], u["start_time"] - 1.0) < min(t["end_time"], u["end_time"] + 1.0)
+                max(t["start_time"], u["start_time"]) < min(t["end_time"], u["end_time"])
                 for u in uturns
             )
             inside_stop = any(
-                max(t["start_time"], s["start_time"] - 0.5) < min(t["end_time"], s["end_time"] + 0.5)
+                max(t["start_time"], s["start_time"]) < min(t["end_time"], s["end_time"])
                 for s in stops
             )
             if not inside_uturn and not inside_stop:
                 valid_turns.append(t)
 
+        # 3. Filter bumps that fall directly inside a stop or deep inside a U-turn
         valid_bumps = []
         for b in bumps:
-            inside_uturn = any(
-                max(b["start_time"], u["start_time"] - 1.0) < min(b["end_time"], u["end_time"] + 1.0)
-                for u in uturns
-            )
             inside_stop = any(
-                max(b["start_time"], s["start_time"] - 0.5) < min(b["end_time"], s["end_time"] + 0.5)
+                max(b["start_time"], s["start_time"] + 0.2) < min(b["end_time"], s["end_time"] - 0.2)
                 for s in stops
             )
-            if not inside_uturn and not inside_stop:
+            inside_uturn = any(
+                max(b["start_time"], u["start_time"] + 0.3) < min(b["end_time"], u["end_time"] - 0.3)
+                for u in uturns
+            )
+            if not inside_stop and not inside_uturn:
                 valid_bumps.append(b)
 
-        # 3. Combine major maneuver events (stops, uturns, turns)
+        # 4. Combine major maneuver events (stops, uturns, turns)
         major_events = sorted(stops + uturns + valid_turns, key=lambda e: e["start_time"])
 
-        # 4. Synthesize timeline with STRAIGHT fills and discrete SPEED_BUMP events
-        # SPEED_BUMPs are point/short events that happen during forward travel (or straight segments)
+        # 5. Synthesize timeline with STRAIGHT fills and discrete SPEED_BUMP events
         timeline = []
         curr_t = 0.0
 

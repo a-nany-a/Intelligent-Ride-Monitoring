@@ -29,6 +29,8 @@ from src.speed_bump_detector import SpeedBumpDetector, AdaptiveSpeedBumpDetector
 from src.event_merger import EventMerger
 from src.object_detector import ObjectDetector
 from src.object_tracker import ObjectTracker
+from src.depth_analyzer import DepthAnalyzer
+from src.ride_quality_analyzer import RideQualityAnalyzer
 
 
 def parse_args():
@@ -92,11 +94,16 @@ def parse_args():
         action="store_true",
         help="Render annotated video with event banners and tracked object bounding boxes"
     )
+    parser.add_argument(
+        "--depth-overlay",
+        action="store_true",
+        help="Save depth-colourised frames to outputs/depth_frames/ alongside annotated video"
+    )
     return parser.parse_args()
 
 
 def run_pipeline(video_path, fps=None, motion_fps=10.0, object_fps=2.0, output_dir="outputs", max_seconds=None, render_video=False,
-                 pts_path=None, legacy_bumps=False, untuned=False):
+                 pts_path=None, legacy_bumps=False, untuned=False, depth_overlay=False):
     out_dir = Path(output_dir)
     out_dir.mkdir(parents=True, exist_ok=True)
 
@@ -117,6 +124,8 @@ def run_pipeline(video_path, fps=None, motion_fps=10.0, object_fps=2.0, output_d
         print(f"Timing:       true frame times from {pts_path} ({len(pts_s)} frames)")
     motion_extractor = FrameExtractor(loader, target_fps=motion_fps, pts_s=pts_s)
     motion_analyzer = VisualMotionAnalyzer()
+    depth_analyzer = DepthAnalyzer(use_midas=False)   # offline-safe: optical-flow divergence proxy
+    print(f"Depth mode:   {'MiDaS DPT-Small' if depth_analyzer.use_midas else 'optical-flow divergence proxy (offline)'}")
     # Thresholds tuned against the hand-labelled rides (Code/ML/p2_video_crosscheck.py)
     tuned = {}
     params_file = PROJECT_ROOT / "ML" / "models" / "video_detector_params.json"
@@ -138,8 +147,10 @@ def run_pipeline(video_path, fps=None, motion_fps=10.0, object_fps=2.0, output_d
     start_time = time.time()
 
     prev_gray = None
+    prev_frame = None
     prev_t = None
     motion_records = []
+    depth_records = []
     total_processed_time = 0.0
 
     for t, f_idx, frame in motion_extractor.stream_frames(max_seconds=max_seconds):
@@ -152,7 +163,13 @@ def run_pipeline(video_path, fps=None, motion_fps=10.0, object_fps=2.0, output_d
             motion_records.append(rec)
             total_processed_time = t
 
+            # Depth analysis — inline, reusing the same grayscale frames
+            _, depth_metrics = depth_analyzer.compute_depth(frame, prev_gray, gray)
+            depth_metrics["timestamp"] = round(t, 2)
+            depth_records.append(depth_metrics)
+
         prev_gray = gray
+        prev_frame = frame
         prev_t = t
 
     motion_elapsed = time.time() - start_time
@@ -183,6 +200,21 @@ def run_pipeline(video_path, fps=None, motion_fps=10.0, object_fps=2.0, output_d
     for ev in final_events:
         print(f"  • {ev['label']:<10} [{ev['start_time']:6.1f}s -> {ev['end_time']:6.1f}s] "
               f"(conf: {ev['confidence']:.2f}) - {ev['visual_evidence']}")
+
+    # 4b. Ride Quality Analysis
+    print("\n[Stage 2b] Computing riding quality scores...")
+    rq_analyzer = RideQualityAnalyzer()
+    ride_scores = rq_analyzer.compute_scores(motion_records, depth_records, bumps)
+    if ride_scores:
+        avg_score = np.mean([s["riding_quality_score"] for s in ride_scores])
+        worst = min(ride_scores, key=lambda s: s["riding_quality_score"])
+        best  = max(ride_scores, key=lambda s: s["riding_quality_score"])
+        print(f"✓ Riding quality: {len(ride_scores)} windows | "
+              f"avg={avg_score:.1f} | "
+              f"best={best['riding_quality_score']:.1f} @ {best['timestamp']:.1f}s | "
+              f"worst={worst['riding_quality_score']:.1f} @ {worst['timestamp']:.1f}s")
+    else:
+        print("✓ Ride quality: no windows computed (video too short?).")
 
     # 5. Stage 3: Object Detection & Tracking
     print("\n[Stage 3/3] Running YOLO object detection and tracking...")
@@ -262,12 +294,35 @@ def run_pipeline(video_path, fps=None, motion_fps=10.0, object_fps=2.0, output_d
                 "visual_evidence": ev["visual_evidence"]
             })
 
+    # Save ride quality CSV (outputs/ and root)
+    rq_fields = [
+        "timestamp", "window_start", "window_end",
+        "riding_quality_score", "quality_label",
+        "smoothness_score", "road_texture_score", "proximity_score",
+        "speed_bumps_in_window",
+        "pitch_rate_std", "yaw_rate_std",
+        "avg_road_depth_std", "min_forward_clearance",
+    ]
+    rq_csv_path = out_dir / "ride_quality.csv"
+    with open(rq_csv_path, "w", newline="") as f:
+        writer = csv.DictWriter(f, fieldnames=rq_fields, extrasaction="ignore")
+        writer.writeheader()
+        writer.writerows(ride_scores)
+    with open(PROJECT_ROOT / "ride_quality.csv", "w", newline="") as f:
+        writer = csv.DictWriter(f, fieldnames=rq_fields, extrasaction="ignore")
+        writer.writeheader()
+        writer.writerows(ride_scores)
+
     print("\n" + "=" * 65)
     print("📊 EXECUTION SUMMARY & ARTIFACTS GENERATED")
     print("=" * 65)
     print(f"Saved: {events_json_path}")
     print(f"Saved: {events_csv_path}")
     print(f"Saved: {objects_csv_path}")
+    print(f"Saved: {rq_csv_path}")
+    if ride_scores:
+        avg_q = np.mean([s["riding_quality_score"] for s in ride_scores])
+        print(f"\n🏍️  Overall Riding Quality: {avg_q:.1f}/100  ({RideQualityAnalyzer._quality_label(avg_q)})")
 
     # Optional Video Annotation
     if render_video:
@@ -386,5 +441,6 @@ if __name__ == "__main__":
         render_video=args.render_video,
         pts_path=args.pts,
         legacy_bumps=args.legacy_bumps,
-        untuned=args.untuned
+        untuned=args.untuned,
+        depth_overlay=args.depth_overlay,
     )
