@@ -1,0 +1,30 @@
+MODEL lgbm:sensor+video on the TA's IMU+GPS data (no video, nothing retrained)
+clips used: 78 (skipped 6 shorter than one window)   windows: 1337
+
+ACCURACY (after smoothing): 56.9%
+MACRO-F1 (5 classes):       0.594
+raw window accuracy:        56.8%   macro-F1 0.592
+
+class           precision  recall     F1  windows   TA segments found
+straight             0.46    0.86   0.59      426   -
+stop                 0.94    0.67   0.78      260   6/11 found, 2 false alarms
+left_turn            0.74    0.87   0.80      150   18/19 found, 0 false alarms
+right_turn           0.61    0.79   0.69       84   8/9 found, 5 false alarms
+speed_breaker        0.38    0.06   0.10      417   13/74 found, 9 false alarms
+
+confusion matrix (rows = true, cols = predicted):
+               straight  stop  left_turn  right_turn  speed_breaker
+straight            365     6         11           9             35
+stop                 83   174          1           2              0
+left_turn            10     0        131           7              2
+right_turn           15     0          0          66              3
+speed_breaker       329     5         34          24             25
+
+by group:
+  gender=female                       windows   173  accuracy 68.2%  macro-F1 0.446
+  gender=male                         windows  1164  accuracy 55.2%  macro-F1 0.580
+  time_of_day=day                          windows   550  accuracy 76.4%  macro-F1 0.690
+  time_of_day=night                        windows   787  accuracy 43.3%  macro-F1 0.539
+  session=2025-09-29_day_female        windows   173  accuracy 68.2%  macro-F1 0.446
+  session=2025-11-27_day_male          windows   377  accuracy 80.1%  macro-F1 0.827
+  session=2025-11-27_night_male        windows   787  accuracy 43.3%  macro-F1 0.539

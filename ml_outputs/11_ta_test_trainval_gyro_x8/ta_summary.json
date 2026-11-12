@@ -1,0 +1,172 @@
+{
+  "sensor_model": {
+    "name": "lgbm:sensor",
+    "accuracy": 0.7734113712374582,
+    "macro_f1": 0.5858768204699019,
+    "raw_accuracy": 0.7739687848383501,
+    "recall": {
+      "straight": 0.8896271686969361,
+      "stop": 0.3215434083601286,
+      "left_turn": 0.6035502958579881,
+      "right_turn": 0.7442622950819672,
+      "speed_breaker": 0.24751243781094528
+    },
+    "precision": {
+      "straight": 0.8509887005649718,
+      "stop": 0.6369426751592356,
+      "left_turn": 0.7010309278350515,
+      "right_turn": 0.709375,
+      "speed_breaker": 0.2674731182795699
+    },
+    "segments": {
+      "stop": {
+        "n_true": 10,
+        "found": 6,
+        "n_pred": 21,
+        "correct_pred": 10
+      },
+      "left_turn": {
+        "n_true": 39,
+        "found": 29,
+        "n_pred": 35,
+        "correct_pred": 29
+      },
+      "right_turn": {
+        "n_true": 30,
+        "found": 27,
+        "n_pred": 37,
+        "correct_pred": 32
+      },
+      "speed_breaker": {
+        "n_true": 145,
+        "found": 77,
+        "n_pred": 242,
+        "correct_pred": 83
+      }
+    },
+    "groups": {
+      "gender=female": {
+        "windows": 4741,
+        "accuracy": 0.678337903395908,
+        "macro_f1": 0.5645664932129811
+      },
+      "gender=male": {
+        "windows": 2435,
+        "accuracy": 0.9585215605749486,
+        "macro_f1": 0.5432754963065815
+      },
+      "time_of_day=day": {
+        "windows": 4204,
+        "accuracy": 0.6995718363463368,
+        "macro_f1": 0.5454640345128693
+      },
+      "time_of_day=night": {
+        "windows": 2972,
+        "accuracy": 0.8778600269179004,
+        "macro_f1": 0.6356059043130485
+      },
+      "session=2025-09-29_day_female": {
+        "windows": 4204,
+        "accuracy": 0.6995718363463368,
+        "macro_f1": 0.5454640345128693
+      },
+      "session=2025-11-27_night_female": {
+        "windows": 537,
+        "accuracy": 0.5121042830540037,
+        "macro_f1": 0.5799741444347102
+      },
+      "session=2025-11-27_night_male": {
+        "windows": 2435,
+        "accuracy": 0.9585215605749486,
+        "macro_f1": 0.5432754963065815
+      }
+    },
+    "windows": 7176,
+    "clips": 75
+  },
+  "event_model": {
+    "name": "lgbm:sensor+video",
+    "accuracy": 0.7665830546265329,
+    "macro_f1": 0.5768562036846788,
+    "raw_accuracy": 0.7674191750278707,
+    "recall": {
+      "straight": 0.8850129198966409,
+      "stop": 0.33440514469453375,
+      "left_turn": 0.6153846153846154,
+      "right_turn": 0.7278688524590164,
+      "speed_breaker": 0.21393034825870647
+    },
+    "precision": {
+      "straight": 0.84852238541851,
+      "stop": 0.6540880503144654,
+      "left_turn": 0.6775244299674267,
+      "right_turn": 0.6873065015479877,
+      "speed_breaker": 0.23369565217391305
+    },
+    "segments": {
+      "stop": {
+        "n_true": 10,
+        "found": 6,
+        "n_pred": 21,
+        "correct_pred": 10
+      },
+      "left_turn": {
+        "n_true": 39,
+        "found": 30,
+        "n_pred": 36,
+        "correct_pred": 31
+      },
+      "right_turn": {
+        "n_true": 30,
+        "found": 23,
+        "n_pred": 35,
+        "correct_pred": 27
+      },
+      "speed_breaker": {
+        "n_true": 145,
+        "found": 71,
+        "n_pred": 239,
+        "correct_pred": 82
+      }
+    },
+    "groups": {
+      "gender=female": {
+        "windows": 4741,
+        "accuracy": 0.6684243830415524,
+        "macro_f1": 0.5552324677583528
+      },
+      "gender=male": {
+        "windows": 2435,
+        "accuracy": 0.9577002053388091,
+        "macro_f1": 0.5341943555460139
+      },
+      "time_of_day=day": {
+        "windows": 4204,
+        "accuracy": 0.6900570884871551,
+        "macro_f1": 0.5377692957699448
+      },
+      "time_of_day=night": {
+        "windows": 2972,
+        "accuracy": 0.8748317631224765,
+        "macro_f1": 0.6241935385259099
+      },
+      "session=2025-09-29_day_female": {
+        "windows": 4204,
+        "accuracy": 0.6900570884871551,
+        "macro_f1": 0.5377692957699448
+      },
+      "session=2025-11-27_night_female": {
+        "windows": 537,
+        "accuracy": 0.49906890130353815,
+        "macro_f1": 0.5664559779359126
+      },
+      "session=2025-11-27_night_male": {
+        "windows": 2435,
+        "accuracy": 0.9577002053388091,
+        "macro_f1": 0.5341943555460139
+      }
+    },
+    "windows": 7176,
+    "clips": 75
+  }
+}

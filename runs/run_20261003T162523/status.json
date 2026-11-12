@@ -1,9 +1,0 @@
-{
-  "phase": "waiting_for_gps",
-  "updated_utc": "2026-10-03T10:55:23.527968+00:00",
-  "run_directory": "runs/run_20261003T162523",
-  "duration_seconds": 900.0,
-  "samples_collected": 0,
-  "camera_enabled": true,
-  "stop_requested": false
-}

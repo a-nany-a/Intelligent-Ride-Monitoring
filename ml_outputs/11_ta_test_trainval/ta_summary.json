@@ -1,0 +1,172 @@
+{
+  "sensor_model": {
+    "name": "lgbm:sensor",
+    "accuracy": 0.7607302118171684,
+    "macro_f1": 0.2770558127604268,
+    "raw_accuracy": 0.7607302118171684,
+    "recall": {
+      "straight": 0.9811738648947951,
+      "stop": 0.31189710610932475,
+      "left_turn": 0.0,
+      "right_turn": 0.0,
+      "speed_breaker": 0.05721393034825871
+    },
+    "precision": {
+      "straight": 0.7705464560081171,
+      "stop": 0.6598639455782312,
+      "left_turn": 0.0,
+      "right_turn": 0.0,
+      "speed_breaker": 0.35384615384615387
+    },
+    "segments": {
+      "stop": {
+        "n_true": 10,
+        "found": 6,
+        "n_pred": 19,
+        "correct_pred": 9
+      },
+      "left_turn": {
+        "n_true": 39,
+        "found": 0,
+        "n_pred": 0,
+        "correct_pred": 0
+      },
+      "right_turn": {
+        "n_true": 30,
+        "found": 0,
+        "n_pred": 0,
+        "correct_pred": 0
+      },
+      "speed_breaker": {
+        "n_true": 145,
+        "found": 24,
+        "n_pred": 73,
+        "correct_pred": 25
+      }
+    },
+    "groups": {
+      "gender=female": {
+        "windows": 4741,
+        "accuracy": 0.6720101244463194,
+        "macro_f1": 0.2678375964493695
+      },
+      "gender=male": {
+        "windows": 2435,
+        "accuracy": 0.9334702258726899,
+        "macro_f1": 0.19771287327012227
+      },
+      "time_of_day=day": {
+        "windows": 4204,
+        "accuracy": 0.7214557564224549,
+        "macro_f1": 0.2660296762608627
+      },
+      "time_of_day=night": {
+        "windows": 2972,
+        "accuracy": 0.8162853297442799,
+        "macro_f1": 0.29600557219964563
+      },
+      "session=2025-09-29_day_female": {
+        "windows": 4204,
+        "accuracy": 0.7214557564224549,
+        "macro_f1": 0.2660296762608627
+      },
+      "session=2025-11-27_night_female": {
+        "windows": 537,
+        "accuracy": 0.2849162011173184,
+        "macro_f1": 0.23500240197127592
+      },
+      "session=2025-11-27_night_male": {
+        "windows": 2435,
+        "accuracy": 0.9334702258726899,
+        "macro_f1": 0.19771287327012227
+      }
+    },
+    "windows": 7176,
+    "clips": 75
+  },
+  "event_model": {
+    "name": "lgbm:sensor+video",
+    "accuracy": 0.7357859531772575,
+    "macro_f1": 0.28403518907871644,
+    "raw_accuracy": 0.7356465997770345,
+    "recall": {
+      "straight": 0.9407530454042082,
+      "stop": 0.3279742765273312,
+      "left_turn": 0.0,
+      "right_turn": 0.0,
+      "speed_breaker": 0.10074626865671642
+    },
+    "precision": {
+      "straight": 0.7714545179355229,
+      "stop": 0.6666666666666666,
+      "left_turn": 0.0,
+      "right_turn": 0.0,
+      "speed_breaker": 0.19471153846153846
+    },
+    "segments": {
+      "stop": {
+        "n_true": 10,
+        "found": 6,
+        "n_pred": 20,
+        "correct_pred": 10
+      },
+      "left_turn": {
+        "n_true": 39,
+        "found": 0,
+        "n_pred": 0,
+        "correct_pred": 0
+      },
+      "right_turn": {
+        "n_true": 30,
+        "found": 0,
+        "n_pred": 0,
+        "correct_pred": 0
+      },
+      "speed_breaker": {
+        "n_true": 145,
+        "found": 42,
+        "n_pred": 194,
+        "correct_pred": 47
+      }
+    },
+    "groups": {
+      "gender=female": {
+        "windows": 4741,
+        "accuracy": 0.6340434507487872,
+        "macro_f1": 0.2721546204554349
+      },
+      "gender=male": {
+        "windows": 2435,
+        "accuracy": 0.9338809034907598,
+        "macro_f1": 0.20224712588155733
+      },
+      "time_of_day=day": {
+        "windows": 4204,
+        "accuracy": 0.6776879162702188,
+        "macro_f1": 0.27289709326353495
+      },
+      "time_of_day=night": {
+        "windows": 2972,
+        "accuracy": 0.8179676985195155,
+        "macro_f1": 0.29950497786066277
+      },
+      "session=2025-09-29_day_female": {
+        "windows": 4204,
+        "accuracy": 0.6776879162702188,
+        "macro_f1": 0.27289709326353495
+      },
+      "session=2025-11-27_night_female": {
+        "windows": 537,
+        "accuracy": 0.29236499068901306,
+        "macro_f1": 0.2366850846679785
+      },
+      "session=2025-11-27_night_male": {
+        "windows": 2435,
+        "accuracy": 0.9338809034907598,
+        "macro_f1": 0.20224712588155733
+      }
+    },
+    "windows": 7176,
+    "clips": 75
+  }
+}
