@@ -1,8 +1,12 @@
 {
   "run": "run_20261018T160306",
-  "scoring": "hybrid",
+  "scoring": "safety",
   "overall": 10.0,
+  "base_score": 10.0,
   "partial": true,
+  "penalties": [],
+  "n_harsh": 0,
+  "n_critical": 0,
   "categories": {
     "braking": 10.0,
     "starting": 10.0
@@ -16,7 +20,47 @@
         "n": 3,
         "unit": "g",
         "name": "hardest slow-down before a stop",
+        "n_harsh": 0,
+        "n_critical": 0,
         "baseline_median": 0.04612595247533525,
+        "compared_with": "all"
+      }
+    },
+    "smoothness": {
+      "person_gap_m": {
+        "score": 10.0,
+        "median": 6.009061506179208,
+        "worst": 6.009061506179208,
+        "n": 1,
+        "unit": "m",
+        "name": "closest person ahead while speeding up",
+        "n_harsh": 0,
+        "n_critical": 0,
+        "baseline_median": NaN,
+        "compared_with": "all"
+      },
+      "person_ttc_s": {
+        "score": 10.0,
+        "median": 5.0532622211040845,
+        "worst": 5.0532622211040845,
+        "n": 1,
+        "unit": "s",
+        "name": "time to contact with a person in the path",
+        "n_harsh": 0,
+        "n_critical": 0,
+        "baseline_median": NaN,
+        "compared_with": "all"
+      },
+      "vehicle_gap_m": {
+        "score": 10.0,
+        "median": 7.687875834211237,
+        "worst": 7.687875834211237,
+        "n": 1,
+        "unit": "m",
+        "name": "closest vehicle ahead while speeding up",
+        "n_harsh": 0,
+        "n_critical": 0,
+        "baseline_median": NaN,
         "compared_with": "all"
       }
     },
@@ -28,6 +72,8 @@
         "n": 3,
         "unit": "g",
         "name": "hardest acceleration after a stop",
+        "n_harsh": 0,
+        "n_critical": 0,
         "baseline_median": 0.06363307939373963,
         "compared_with": "all"
       }
@@ -38,12 +84,10 @@
     "right_turn": 5,
     "stop": 3
   },
-  "harsh_events": {
-    "brake_peak_g": 0,
-    "start_peak_g": 0,
-    "turn_lat_g": 0
-  },
   "distance_km": 1.770598292350769,
+  "duration_s": 462.74038461538464,
+  "start_utc": "2026-10-18T10:33:10.230378+00:00",
   "tips": [],
-  "vibration": true
+  "vibration": true,
+  "live": false
 }

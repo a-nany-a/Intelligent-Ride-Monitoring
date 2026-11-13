@@ -1,8 +1,12 @@
 {
   "run": "run_20261018T150500",
-  "scoring": "hybrid",
+  "scoring": "safety",
   "overall": 10.0,
+  "base_score": 10.0,
   "partial": true,
+  "penalties": [],
+  "n_harsh": 0,
+  "n_critical": 0,
   "categories": {
     "braking": 10.0,
     "starting": 10.0
@@ -16,6 +20,8 @@
         "n": 4,
         "unit": "g",
         "name": "hardest slow-down before a stop",
+        "n_harsh": 0,
+        "n_critical": 0,
         "baseline_median": 0.04612595247533525,
         "compared_with": "all"
       }
@@ -25,9 +31,11 @@
         "score": 10.0,
         "median": 0.015765182377012337,
         "worst": 0.08380203641393477,
-        "n": 4,
+        "n": 3,
         "unit": "g",
         "name": "hardest acceleration after a stop",
+        "n_harsh": 0,
+        "n_critical": 0,
         "baseline_median": 0.06363307939373963,
         "compared_with": "all"
       }
@@ -38,12 +46,10 @@
     "right_turn": 1,
     "u_turn": 1
   },
-  "harsh_events": {
-    "brake_peak_g": 0,
-    "start_peak_g": 0,
-    "turn_lat_g": 0
-  },
   "distance_km": 0.6562037467956543,
+  "duration_s": 202.9903846153846,
+  "start_utc": "2026-10-18T09:59:47.232860+00:00",
   "tips": [],
-  "vibration": true
+  "vibration": true,
+  "live": false
 }

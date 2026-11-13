@@ -1,54 +1,62 @@
 # Ride report: run_20261016T171847
 
-## Overall riding quality: **10.0 / 10** (PARTIAL: only 2 of 5 categories could be measured, do not compare with full scores)
+## Overall riding quality: **9.3 / 10** (PARTIAL: only 2 of 5 categories could be measured)
 
-Duration 3.6 min, about 0.6 km, top speed 26 km/h, video used: yes.
+Started 17:18:51 IST on 2026-10-16, duration 3.6 min, about 0.6 km, top speed 26 km/h, video used for event recognition: yes.
 
-> Note: the IMU on this ride was shaking/clipping (loose mount), so jerk, steering-jerk, turn g-force and bump-jolt are left out. The score uses only the GPS-speed-based metrics.
+Base score (weighted average of the categories): **9.3**. No harsh or critical moments, no penalty.
+
+> The IMU on this ride was shaking/clipping (loose mount): jerk, steering jerk, turn g-force and bump jolt are left out.
 
 ![timeline](timeline.png)
+
+## Critical and harsh moments: 0 critical, 0 harsh (0.0 per km)
+
+None.
 
 ## Events detected
 
 | event | count |
 |---|---|
 | stop | 3 |
-| left_turn | 0 |
-| right_turn | 1 |
-| u_turn | 3 |
-| speed_breaker | 0 |
+| left turn | 0 |
+| right turn | 1 |
+| U-turn | 3 |
+| speed breaker | 0 |
 
-## Harsh events: 0 (0.0 per km)
+### When each event happened
 
-| type | harsh limit | count |
-|---|---|---|
-| hardest slow-down before a stop | 0.30 g | 0 |
-| hardest acceleration after a stop | 0.30 g | 0 |
-| sideways g-force in turns | 0.35 g | 0 |
+| # | event | start (ride time) | clock time (IST) | duration | video time | measurements (score, severity) |
+|---|---|---|---|---|---|---|
+| 1 | stop | 0:00.5 | 17:18:51 | 25.5 s | -1.0 s | hardest acceleration after a stop 0.11 g (10.0); closest vehicle ahead while speeding up 3.15 m (6.2); time to contact with a vehicle in the path 2.48 s (6.9) |
+| 2 | right turn | 0:27.0 | 17:19:18 | 2.0 s | 25.5 s | speed going into turns 3.61 km/h; closest vehicle ahead while speeding up 5.10 m (10.0) |
+| 3 | U-turn | 1:27.5 | 17:20:18 | 8.0 s | 86.0 s | speed going into turns 10.83 km/h; closest vehicle ahead while speeding up 31.40 m (10.0); time to contact with a vehicle in the path 8.75 s (10.0) |
+| 4 | U-turn | 2:35.0 | 17:21:26 | 4.5 s | 153.5 s | speed going into turns 11.79 km/h |
+| 5 | stop | 2:39.5 | 17:21:30 | 2.0 s | 158.0 s | hardest slow-down before a stop 0.12 g (10.0); hardest acceleration after a stop 0.08 g (10.0) |
+| 6 | U-turn | 2:41.5 | 17:21:32 | 5.0 s | 160.0 s | speed going into turns 1.89 km/h |
+| 7 | stop | 2:49.0 | 17:21:40 | 44.5 s | 167.5 s | hardest slow-down before a stop 0.07 g (10.0) |
 
 ## Scores per category
 
-Braking, starting and turn g-force are scored against fixed limits: 10 = at or below the 'fine' limit, 1 = at or above the 'harsh' limit (config.yaml quality.absolute). Smoothness, steering jerk and speed breakers are scored against our 22 recorded rides: 10 = smoother than every comparable event, 5 = typical, 1 = rougher than all of them. Jerk, steering-jerk, turn g-force and bump jolt depend on the scooter itself, so the relative ones are compared only with rides on the same scooter.
+Each measurement is scored 1-10. Braking, starting, turn g-force and gaps to people/vehicles use fixed limits; smoothness, steering jerk and speed breakers are compared with our recorded rides (same scooter where it matters). Within a measurement, bad events weigh more than good ones (badness-weighted mean).
 
-| category | score | what was measured | this ride (median / worst) | reference |
-|---|---|---|---|---|
-| smoothness | n/a | no such events in this ride | | |
-| braking | **10.0** | hardest slow-down before a stop (3 events) | 0.07 / 0.12 g | fine <= 0.15, harsh >= 0.30 g |
-| starting | **10.0** | hardest acceleration after a stop (3 events) | 0.08 / 0.11 g | fine <= 0.15, harsh >= 0.30 g |
-| turns | n/a | no such events in this ride | | |
-| speed_breakers | n/a | no such events in this ride | | |
-| (info, not scored) | | speed going into turns (4 events) | 7.2 / 11.8 km/h | typical 10.1 km/h |
+| category | weight | score | measurement | this ride (median / worst) | reference | harsh / critical |
+|---|---|---|---|---|---|---|
+| smoothness | 0.30 |  | closest person ahead while speeding up (2) | 13.76 / 7.45 m | fine >= 6.0, harsh <= 3.0 m | 0 / 0 |
+|  |  |  | time to contact with a person in the path (2) | 3.37 / 2.71 s | fine >= 4.0, harsh <= 2.0 m | 0 / 0 |
+|  |  |  | closest vehicle ahead while speeding up (2) | 2.91 / 2.77 m | fine >= 4.0, harsh <= 2.0 m | 0 / 0 |
+|  |  |  | time to contact with a vehicle in the path (2) | 1.72 / 1.61 s | fine >= 3.0, harsh <= 1.5 m | 0 / 0 |
+| braking | 0.25 | **10.0** | hardest slow-down before a stop (2) | 0.10 / 0.12 g | fine <= 0.15, harsh >= 0.30 g | 0 / 0 |
+| starting | 0.10 | **7.7** | hardest acceleration after a stop (2) | 0.10 / 0.11 g | fine <= 0.15, harsh >= 0.30 g | 0 / 0 |
+|  |  |  | closest vehicle ahead while speeding up (1) | 3.15 / 3.15 m | fine >= 4.0, harsh <= 2.0 m | 0 / 0 |
+|  |  |  | time to contact with a vehicle in the path (1) | 2.48 / 2.48 s | fine >= 3.0, harsh <= 1.5 m | 0 / 0 |
+| turns | 0.20 |  | closest vehicle ahead while speeding up (2) | 18.25 / 5.10 m | fine >= 4.0, harsh <= 2.0 m | 0 / 0 |
+|  |  |  | time to contact with a vehicle in the path (1) | 8.75 / 8.75 s | fine >= 3.0, harsh <= 1.5 m | 0 / 0 |
+| speed_breakers | 0.15 | n/a | no such events | | | |
 
 ## Tips
 
-- No category scored below 5.
+- No category scored below 5 and no critical moments.
 
-## Moments to look at (lowest-scoring events)
-
-| time in ride | video time | event | measurement | score |
-|---|---|---|---|---|
-| 0.5-26.0 s | -1.0 s | stop | hardest slow-down before a stop: 0.00 g | 10.0 |
-| 0.5-26.0 s | -1.0 s | stop | hardest acceleration after a stop: 0.11 g | 10.0 |
-| 159.5-161.5 s | 158.0 s | stop | hardest slow-down before a stop: 0.12 g | 10.0 |
-| 159.5-161.5 s | 158.0 s | stop | hardest acceleration after a stop: 0.08 g | 10.0 |
-| 169.0-213.5 s | 167.5 s | stop | hardest slow-down before a stop: 0.07 g | 10.0 |
+---
+How this score is calculated: see the scoring method document. Limits and weights: config.yaml -> quality.

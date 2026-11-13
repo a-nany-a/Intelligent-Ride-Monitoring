@@ -155,7 +155,36 @@ def parse_args():
     parser.add_argument("--still-seconds", type=float, default=3.0,
                         help="Seconds to hold the vehicle still at start for gyro bias + mount orientation (0 disables)")
     parser.add_argument("--preflight", action="store_true", help="Verify sensor connectivity and exit")
+    parser.add_argument("--live-model", action="store_true",
+                        help="Run the event model live during the ride (Code/ML/live_ride.py) and save "
+                             "report.md into the run folder when the ride ends")
+    parser.add_argument("--live-wait", type=float, default=900.0,
+                        help="Seconds to wait after recording for the final report (default: 900)")
     return parser.parse_args()
+
+
+def start_live_model(run_dir: Path, status_path: Path):
+    """Start Code/ML/live_ride.py next to the logger; it follows imu.csv and writes report.md."""
+    script = Path(__file__).resolve().parents[1] / "ML" / "live_ride.py"
+    log = (run_dir / "live_model.log").open("w")
+    proc = subprocess.Popen([sys.executable, str(script), "--run-dir", str(Path(run_dir).resolve()),
+                             "--status", str(Path(status_path).resolve())],
+                            stdout=log, stderr=subprocess.STDOUT, cwd=str(script.parents[2]))   # repo root (config paths)
+    print(f"[*] Live model started (pid {proc.pid}); log: {run_dir / 'live_model.log'}, report: {run_dir / 'report.md'}")
+    return proc
+
+
+def finish_live_model(proc, run_dir: Path, wait_s: float) -> None:
+    if proc is None:
+        return
+    print(f"[*] Waiting for the live model to write the final report (up to {wait_s:.0f} s)...")
+    try:
+        proc.wait(timeout=wait_s)
+        ok = (run_dir / "report.md").exists()
+        print(f"[+] Ride report: {run_dir / 'report.md'}" if ok else "[!] Live model ended without a report; see live_model.log")
+    except subprocess.TimeoutExpired:
+        proc.terminate()
+        print("[!] Live model did not finish in time; stopped it. See live_model.log")
 
 
 def run_preflight(args):
@@ -224,6 +253,12 @@ def main():
     run_dir.mkdir(parents=True, exist_ok=False)
     status_path = args.status_file or (run_dir / "status.json")
     status_path.parent.mkdir(parents=True, exist_ok=True)
+    live_proc = None
+    if args.live_model:
+        try:
+            live_proc = start_live_model(run_dir, status_path)
+        except Exception as e:
+            print(f"[!] Could not start the live model ({e}); recording continues without it.")
 
     stop_requested = False
     stop_signal = None
@@ -606,10 +641,12 @@ def main():
     if collection_error:
         publish_status("failed", error=collection_error, synchronized_dataset=str(synced_csv) if synced_csv else None)
         print(f"\n[!] Collection failed after {samples_collected} IMU samples. Partial data is in: {run_dir}")
+        finish_live_model(live_proc, run_dir, args.live_wait)
         return 1
 
     final_phase = "stopped" if stopped_early else "complete"
     publish_status(final_phase, synchronized_dataset=str(synced_csv) if synced_csv else None)
+    finish_live_model(live_proc, run_dir, args.live_wait)
     if stopped_early:
         print(f"\n[+] Collection stopped safely. Saved {samples_collected} IMU samples, video, and synchronized dataset to: {run_dir}")
     else:

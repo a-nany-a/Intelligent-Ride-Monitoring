@@ -1,33 +1,67 @@
 {
   "run": "run_20261018T161137",
-  "scoring": "hybrid",
-  "overall": 9.85845490014395,
+  "scoring": "safety",
+  "overall": 9.798004536846792,
+  "base_score": 9.798004536846792,
   "partial": true,
+  "penalties": [],
+  "n_harsh": 0,
+  "n_critical": 0,
   "categories": {
     "braking": 10.0,
-    "starting": 9.504592150503822
+    "starting": 9.293015878963766
   },
   "details": {
     "braking": {
       "brake_peak_g": {
         "score": 10.0,
-        "median": 0.059793539998168194,
+        "median": 0.06794663582759854,
         "worst": 0.09141327490860293,
-        "n": 4,
+        "n": 3,
         "unit": "g",
         "name": "hardest slow-down before a stop",
+        "n_harsh": 0,
+        "n_critical": 0,
         "baseline_median": 0.04612595247533525,
+        "compared_with": "all"
+      }
+    },
+    "smoothness": {
+      "person_gap_m": {
+        "score": 10.0,
+        "median": 11.150329388850242,
+        "worst": 10.395014950994177,
+        "n": 3,
+        "unit": "m",
+        "name": "closest person ahead while speeding up",
+        "n_harsh": 0,
+        "n_critical": 0,
+        "baseline_median": NaN,
+        "compared_with": "all"
+      },
+      "vehicle_gap_m": {
+        "score": 10.0,
+        "median": 4.86841215748478,
+        "worst": 4.86841215748478,
+        "n": 1,
+        "unit": "m",
+        "name": "closest vehicle ahead while speeding up",
+        "n_harsh": 0,
+        "n_critical": 0,
+        "baseline_median": NaN,
         "compared_with": "all"
       }
     },
     "starting": {
       "start_peak_g": {
-        "score": 9.504592150503822,
-        "median": 0.14750315337842057,
+        "score": 9.293015878963766,
+        "median": 0.16651359498320595,
         "worst": 0.16651359498320595,
-        "n": 4,
+        "n": 3,
         "unit": "g",
         "name": "hardest acceleration after a stop",
+        "n_harsh": 0,
+        "n_critical": 0,
         "baseline_median": 0.06363307939373963,
         "compared_with": "all"
       }
@@ -39,12 +73,10 @@
     "left_turn": 3,
     "u_turn": 1
   },
-  "harsh_events": {
-    "brake_peak_g": 0,
-    "start_peak_g": 0,
-    "turn_lat_g": 0
-  },
   "distance_km": 1.5529226064682007,
+  "duration_s": 417.8365384615385,
+  "start_utc": "2026-10-18T10:41:41.383883+00:00",
   "tips": [],
-  "vibration": true
+  "vibration": true,
+  "live": false
 }

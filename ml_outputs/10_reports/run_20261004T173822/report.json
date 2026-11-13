@@ -1,48 +1,180 @@
 {
   "run": "run_20261004T173822",
-  "scoring": "hybrid",
-  "overall": 7.406126490341811,
+  "scoring": "safety",
+  "overall": 7.482476745613698,
+  "base_score": 7.482476745613698,
   "partial": false,
+  "penalties": [],
+  "n_harsh": 0,
+  "n_critical": 0,
   "categories": {
-    "smoothness": 6.277777777777778,
     "braking": 10.0,
+    "smoothness": 5.3363127364706155,
+    "speed_breakers": 7.318756540476328,
     "starting": 10.0,
-    "turns": 6.743119266055046,
-    "speed_breakers": 4.494462025316456
+    "turns": 6.418847218005321
   },
   "details": {
+    "braking": {
+      "brake_peak_g": {
+        "score": 10.0,
+        "median": 0.09594920520288061,
+        "worst": 0.09594920520288061,
+        "n": 1,
+        "unit": "g",
+        "name": "hardest slow-down before a stop",
+        "n_harsh": 0,
+        "n_critical": 0,
+        "baseline_median": 0.04612595247533525,
+        "compared_with": "all"
+      }
+    },
     "smoothness": {
+      "person_gap_m": {
+        "score": 10.0,
+        "median": 20.9908540745442,
+        "worst": 14.062442906213194,
+        "n": 6,
+        "unit": "m",
+        "name": "closest person ahead while speeding up",
+        "n_harsh": 0,
+        "n_critical": 0,
+        "baseline_median": NaN,
+        "compared_with": "all"
+      },
+      "person_ttc_s": {
+        "score": 2.18249474288597,
+        "median": 3.866129079837484,
+        "worst": 1.7637382753680289,
+        "n": 4,
+        "unit": "s",
+        "name": "time to contact with a person in the path",
+        "n_harsh": 0,
+        "n_critical": 0,
+        "baseline_median": NaN,
+        "compared_with": "all"
+      },
       "straight_jerk": {
-        "score": 6.277777777777778,
+        "score": 3.452063345396117,
         "median": 0.4531643944674666,
         "worst": 0.7089733769669241,
         "n": 6,
         "unit": "g/s",
         "name": "jerkiness while riding straight",
+        "n_harsh": 0,
+        "n_critical": 0,
         "baseline_median": 0.4905835199199658,
         "compared_with": "scooter_oct3_4"
+      },
+      "vehicle_gap_m": {
+        "score": 8.037089458998567,
+        "median": 12.95719742871248,
+        "worst": 3.172881385589817,
+        "n": 5,
+        "unit": "m",
+        "name": "closest vehicle ahead while speeding up",
+        "n_harsh": 0,
+        "n_critical": 0,
+        "baseline_median": NaN,
+        "compared_with": "all"
+      },
+      "vehicle_ttc_s": {
+        "score": 3.0099161350724213,
+        "median": 3.705886931417271,
+        "worst": 0.9795439851810825,
+        "n": 6,
+        "unit": "s",
+        "name": "time to contact with a vehicle in the path",
+        "n_harsh": 0,
+        "n_critical": 0,
+        "baseline_median": NaN,
+        "compared_with": "all"
       }
     },
-    "braking": {
-      "brake_peak_g": {
-        "score": 10.0,
-        "median": 0.047974602601440305,
-        "worst": 0.09594920520288061,
-        "n": 2,
+    "speed_breakers": {
+      "bump_jolt_g": {
+        "score": 3.2015497275204363,
+        "median": 1.459946484844627,
+        "worst": 2.5270229210547157,
+        "n": 8,
         "unit": "g",
-        "name": "hardest slow-down before a stop",
-        "baseline_median": 0.04612595247533525,
+        "name": "vertical jolt over speed breakers",
+        "n_harsh": 0,
+        "n_critical": 0,
+        "baseline_median": 1.3972823821894336,
+        "compared_with": "scooter_oct3_4"
+      },
+      "bump_speed_kmh": {
+        "score": 3.116291751133624,
+        "median": 11.778367042541504,
+        "worst": 16.384965896606445,
+        "n": 7,
+        "unit": "km/h",
+        "name": "speed over speed breakers",
+        "n_harsh": 0,
+        "n_critical": 0,
+        "baseline_median": 11.30542516708374,
+        "compared_with": "all"
+      },
+      "person_gap_m": {
+        "score": 10.0,
+        "median": 19.34341583782459,
+        "worst": 12.949907866164681,
+        "n": 2,
+        "unit": "m",
+        "name": "closest person ahead while speeding up",
+        "n_harsh": 0,
+        "n_critical": 0,
+        "baseline_median": NaN,
+        "compared_with": "all"
+      },
+      "person_ttc_s": {
+        "score": 8.566539038642949,
+        "median": 3.6940382632502486,
+        "worst": 3.6344889285195654,
+        "n": 3,
+        "unit": "s",
+        "name": "time to contact with a person in the path",
+        "n_harsh": 0,
+        "n_critical": 0,
+        "baseline_median": NaN,
+        "compared_with": "all"
+      },
+      "vehicle_gap_m": {
+        "score": 10.0,
+        "median": 17.69197329370871,
+        "worst": 16.898934556011906,
+        "n": 2,
+        "unit": "m",
+        "name": "closest vehicle ahead while speeding up",
+        "n_harsh": 0,
+        "n_critical": 0,
+        "baseline_median": NaN,
+        "compared_with": "all"
+      },
+      "vehicle_ttc_s": {
+        "score": 9.028158725560955,
+        "median": 7.117774045166992,
+        "worst": 2.7379276777874444,
+        "n": 2,
+        "unit": "s",
+        "name": "time to contact with a vehicle in the path",
+        "n_harsh": 0,
+        "n_critical": 0,
+        "baseline_median": NaN,
         "compared_with": "all"
       }
     },
     "starting": {
       "start_peak_g": {
         "score": 10.0,
-        "median": 0.06418245972950808,
-        "worst": 0.08238739992941527,
-        "n": 2,
+        "median": 0.045977519529600885,
+        "worst": 0.045977519529600885,
+        "n": 1,
         "unit": "g",
         "name": "hardest acceleration after a stop",
+        "n_harsh": 0,
+        "n_critical": 0,
         "baseline_median": 0.06363307939373963,
         "compared_with": "all"
       }
@@ -55,40 +187,22 @@
         "n": 2,
         "unit": "g",
         "name": "sideways g-force in turns",
+        "n_harsh": 0,
+        "n_critical": 0,
         "baseline_median": 0.13504022480120792,
         "compared_with": "all"
       },
       "turn_steer_jerk": {
-        "score": 3.4862385321100913,
+        "score": 2.837694436010642,
         "median": 32.01326339198372,
         "worst": 36.475420067326596,
         "n": 2,
         "unit": "deg/s^2",
         "name": "jerky steering in turns",
+        "n_harsh": 0,
+        "n_critical": 0,
         "baseline_median": 27.551449096938338,
         "compared_with": "all"
-      }
-    },
-    "speed_breakers": {
-      "bump_speed_kmh": {
-        "score": 4.738924050632912,
-        "median": 12.099662780761719,
-        "worst": 16.384965896606445,
-        "n": 8,
-        "unit": "km/h",
-        "name": "speed over speed breakers",
-        "baseline_median": 11.30542516708374,
-        "compared_with": "all"
-      },
-      "bump_jolt_g": {
-        "score": 4.25,
-        "median": 1.459946484844627,
-        "worst": 2.5270229210547157,
-        "n": 8,
-        "unit": "g",
-        "name": "vertical jolt over speed breakers",
-        "baseline_median": 1.3972823821894336,
-        "compared_with": "scooter_oct3_4"
       }
     }
   },
@@ -97,14 +211,10 @@
     "stop": 2,
     "u_turn": 2
   },
-  "harsh_events": {
-    "brake_peak_g": 0,
-    "start_peak_g": 0,
-    "turn_lat_g": 0
-  },
   "distance_km": 0.5897510051727295,
-  "tips": [
-    "You took speed breakers with a harder jolt than most riders (median 1.46 g, worst 2.53 g, typical 1.40 g). Slow down more and stay relaxed on the bike."
-  ],
-  "vibration": false
+  "duration_s": 194.7403846153846,
+  "start_utc": "2026-10-04T12:08:23.283760+00:00",
+  "tips": [],
+  "vibration": false,
+  "live": false
 }

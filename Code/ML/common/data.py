@@ -139,9 +139,13 @@ def load_ride(cfg: dict, run: str) -> Ride:
     ts = raw["elapsed_s"].to_numpy(float)
     acc = raw[["ax_g", "ay_g", "az_g"]].to_numpy(float)
     gyr = raw[["gx_deg_s", "gy_deg_s", "gz_deg_s"]].to_numpy(float)
-    spd = pd.to_numeric(raw["gps_speed_kmh"], errors="coerce").ffill().fillna(0).to_numpy(float)
+    spd_raw = pd.to_numeric(raw["gps_speed_kmh"], errors="coerce")
+    gps_ok = spd_raw.notna().to_numpy().copy()
+    if "gps_valid" in raw:
+        gps_ok &= (pd.to_numeric(raw["gps_valid"], errors="coerce") == 1).to_numpy()
+    spd = spd_raw.ffill().fillna(0).to_numpy(float)
     lab = raw["labels"].astype(str).to_numpy() if has_labels else None
-    return ride_from_arrays(cfg, run, ts, acc, gyr, spd, lab, video_offset=video_offset_s(cfg, run, raw))
+    return ride_from_arrays(cfg, run, ts, acc, gyr, spd, lab, video_offset=video_offset_s(cfg, run, raw), gps_ok=gps_ok)
 
 
 def estimate_orientation(cfg, t, acc_g, gyr_g, spd_g):
@@ -175,7 +179,8 @@ def estimate_orientation(cfg, t, acc_g, gyr_g, spd_g):
     return dict(up=up, fwd=fwd, gyro_bias=gyro_bias, fwd_corr=float(best_c))
 
 
-def ride_from_arrays(cfg, run, ts, acc, gyr, spd, lab=None, video_offset=None, orientation=None, vibration=None) -> Ride:
+def ride_from_arrays(cfg, run, ts, acc, gyr, spd, lab=None, video_offset=None, orientation=None, vibration=None,
+                     gps_ok=None) -> Ride:
     sig = cfg["signal"]
     fs = sig["fs"]
     t = np.arange(max(ts[0], 0.0), ts[-1], 1.0 / fs)
@@ -229,6 +234,7 @@ def ride_from_arrays(cfg, run, ts, acc, gyr, spd, lab=None, video_offset=None, o
                 video_offset=video_offset,
                 info=dict(fwd_corr=o["fwd_corr"], med_acc_moving_g=med_moving, orientation=o,
                           n_raw=len(ts), has_labels=lab is not None,
+                          gps_ok=(np.interp(t, ts, np.asarray(gps_ok, float)) > 0.5) if gps_ok is not None else None,
                           duration_s=float(t[-1] - t[0]) if len(t) else 0.0))
 
 

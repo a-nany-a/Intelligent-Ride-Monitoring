@@ -132,9 +132,10 @@ postprocess:                # window predictions -> events (ML model)
 bump_detector:              # video-only speed-bump detector tuning (teammate's script)
   match_tolerance_s: 1.0
 
-# Riding-quality score (ride_report.py). Each metric is scored 1-10 against the
-# distribution of the same metric over all events in the 22 labelled rides (the baseline):
-# 10 = smoother than every event in the dataset, 1 = rougher than every event.
+# Riding-quality score (ride_report.py, live_ride.py; code in common/scoring.py).
+# Every measurement is scored 1-10 (fixed limits or relative to our recorded rides), given a severity
+# (ok / harsh / critical), averaged with extra weight on bad events, then penalised and capped for
+# harsh and critical moments.
 quality:
   weights:                  # category weights for the overall score (renormalised if a category is missing)
     smoothness: 0.30        # jerk while riding straight
@@ -142,7 +143,48 @@ quality:
     starting: 0.10          # peak acceleration after stops
     turns: 0.20             # lateral g, entry speed, steering jerk
     speed_breakers: 0.15    # crossing speed + vertical jolt
-  scoring: hybrid           # hybrid (default) | relative (old method: everything vs the 22-ride baseline)
+  scoring: safety           # safety (default): hybrid limits + badness-weighted averaging + penalties/caps for
+                            #   harsh and critical moments | hybrid: plain averages, no penalties | relative: old method
+  critical:                 # a measurement this bad is a CRITICAL moment (near-dangerous): penalty + score cap
+    brake_peak_g: 0.45      # near-emergency braking (GPS-smoothed; scooters can brake ~0.6-0.8 g at the limit)
+    start_peak_g: 0.40      # wheelspin-level launch
+    turn_lat_g: 0.45        # close to the grip/lean limit of a scooter
+    bump_speed_kmh: 25      # crossing a speed breaker this fast can throw the rider
+    person_ttc_s: 1.0       # less than 1 s from reaching a person in the path, not braking
+    vehicle_ttc_s: 0.8      # less than 0.8 s from reaching a vehicle in the path, not braking
+                            # (gaps to people/vehicles beside the path can be at most HARSH)
+  harsh_percentile: 95      # relative measurements: worse than 95% of our recorded events = HARSH
+  aggregation:
+    badness_scale: 2.0      # event weight = 1 + ((10 - score) / 2)^2 : score 10 -> 1, 7 -> 3.3, 4 -> 10, 1 -> 21
+  penalties:
+    harsh_each: 0.25        # points off the overall score per harsh moment ...
+    harsh_max: 2.0          # ... at most 2 points in total
+    critical_each: 1.5      # points off per critical moment
+    caps:                   # number of critical moments -> highest possible overall score
+      1: 4.0
+      2: 2.5
+  proximity:                # gaps to people/vehicles ahead from the video (common/proximity.py)
+    fps: 3.0                # camera frames per second scanned (YOLO + optical flow + teammate's depth)
+    corridor: 0.6           # middle share of the image width counted as "ahead" (gaps)
+    path_corridor: 0.3      # middle share counted as "in the path" (time to contact)
+    flow_dt_s: 0.1          # optical flow / divergence between frames this far apart
+    person_max_speed_ms: 2.0   # a person can close in at most at our speed + 2 m/s (physical limit on TTC)
+    ttc_max_decel_g: -0.03  # time to contact is judged unless the rider is already braking harder than this
+    vfov_deg: 41.0          # Pi Camera Module 3 (standard lens) vertical field of view
+    min_speed_kmh: 8        # only judged while moving at least this fast ...
+    min_accel_g: 0.02       # ... and speeding up (GPS acceleration >= 0.02 g)
+    limits:                 # [fine, harsh] in metres (score 10 at/above fine, 1 at/below harsh)
+      person_gap_m: [6.0, 3.0]
+      vehicle_gap_m: [4.0, 2.0]
+      person_ttc_s: [4.0, 2.0]   # [fine, harsh] in seconds to contact
+      vehicle_ttc_s: [3.0, 1.5]
+    on_pi: true             # also run in the post-ride report on the Pi
+    fps_pi: 1.0             # frames per second scanned on the Pi (slower CPU)
+  report_timezone_hours: 5.5
+  report_timezone_name: IST
+  riders:                   # rider metadata for benchmarking (fill in for every new ride)
+    male_runs: [run_20261018T150500, run_20261018T174914, run_20261018T161137, run_20261018T161940]
+    # all other labelled rides: female riders. experienced riders: experienced_runs below.
   absolute:                 # [fine, harsh] limits in g. Measured from GPS speed (1 Hz) / speed x yaw rate.
     brake_peak_g: [0.15, 0.30]   # car telematics usually call >0.3-0.4 g "harsh"; GPS smooths short peaks,
     start_peak_g: [0.15, 0.30]   #   so the limits are set a bit lower. QUESTION FOR THE PROFESSOR.

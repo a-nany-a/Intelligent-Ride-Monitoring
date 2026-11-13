@@ -1,54 +1,57 @@
 # Ride report: run_20261018T150500
 
-## Overall riding quality: **10.0 / 10** (PARTIAL: only 2 of 5 categories could be measured, do not compare with full scores)
+## Overall riding quality: **10.0 / 10** (PARTIAL: only 2 of 5 categories could be measured)
 
-Duration 3.4 min, about 0.7 km, top speed 26 km/h, video used: yes.
+Started 15:29:47 IST on 2026-10-18, duration 3.4 min, about 0.7 km, top speed 26 km/h, video used for event recognition: yes.
 
-> Note: the IMU on this ride was shaking/clipping (loose mount), so jerk, steering-jerk, turn g-force and bump-jolt are left out. The score uses only the GPS-speed-based metrics.
+Base score (weighted average of the categories): **10.0**. No harsh or critical moments, no penalty.
+
+> Gaps to people/vehicles were not measured (no video, no camera sync or no ultralytics).
+
+> The IMU on this ride was shaking/clipping (loose mount): jerk, steering jerk, turn g-force and bump jolt are left out.
 
 ![timeline](timeline.png)
+
+## Critical and harsh moments: 0 critical, 0 harsh (0.0 per km)
+
+None.
 
 ## Events detected
 
 | event | count |
 |---|---|
 | stop | 4 |
-| left_turn | 0 |
-| right_turn | 1 |
-| u_turn | 1 |
-| speed_breaker | 0 |
+| left turn | 0 |
+| right turn | 1 |
+| U-turn | 1 |
+| speed breaker | 0 |
 
-## Harsh events: 0 (0.0 per km)
+### When each event happened
 
-| type | harsh limit | count |
-|---|---|---|
-| hardest slow-down before a stop | 0.30 g | 0 |
-| hardest acceleration after a stop | 0.30 g | 0 |
-| sideways g-force in turns | 0.35 g | 0 |
+| # | event | start (ride time) | clock time (IST) | duration | video time | measurements (score, severity) |
+|---|---|---|---|---|---|---|
+| 1 | stop | 0:00.5 | 15:29:47 | 23.5 s | -1.0 s | hardest slow-down before a stop 0.00 g (10.0); hardest acceleration after a stop 0.08 g (10.0) |
+| 2 | right turn | 0:30.5 | 15:30:17 | 10.5 s | 29.0 s | speed going into turns 11.39 km/h |
+| 3 | U-turn | 1:28.5 | 15:31:15 | 9.0 s | 87.0 s | speed going into turns 10.43 km/h |
+| 4 | stop | 2:48.5 | 15:32:35 | 2.0 s | 167.0 s | hardest slow-down before a stop 0.11 g (10.0); hardest acceleration after a stop 0.02 g (10.0) |
+| 5 | stop | 2:51.5 | 15:32:38 | 2.0 s | 170.0 s | hardest slow-down before a stop 0.11 g (10.0); hardest acceleration after a stop 0.02 g (10.0) |
+| 6 | stop | 2:55.0 | 15:32:42 | 27.0 s | 173.5 s | hardest slow-down before a stop 0.02 g (10.0) |
 
 ## Scores per category
 
-Braking, starting and turn g-force are scored against fixed limits: 10 = at or below the 'fine' limit, 1 = at or above the 'harsh' limit (config.yaml quality.absolute). Smoothness, steering jerk and speed breakers are scored against our 22 recorded rides: 10 = smoother than every comparable event, 5 = typical, 1 = rougher than all of them. Jerk, steering-jerk, turn g-force and bump jolt depend on the scooter itself, so the relative ones are compared only with rides on the same scooter.
+Each measurement is scored 1-10. Braking, starting, turn g-force and gaps to people/vehicles use fixed limits; smoothness, steering jerk and speed breakers are compared with our recorded rides (same scooter where it matters). Within a measurement, bad events weigh more than good ones (badness-weighted mean).
 
-| category | score | what was measured | this ride (median / worst) | reference |
-|---|---|---|---|---|
-| smoothness | n/a | no such events in this ride | | |
-| braking | **10.0** | hardest slow-down before a stop (4 events) | 0.07 / 0.11 g | fine <= 0.15, harsh >= 0.30 g |
-| starting | **10.0** | hardest acceleration after a stop (4 events) | 0.02 / 0.08 g | fine <= 0.15, harsh >= 0.30 g |
-| turns | n/a | no such events in this ride | | |
-| speed_breakers | n/a | no such events in this ride | | |
-| (info, not scored) | | speed going into turns (2 events) | 10.9 / 11.4 km/h | typical 10.1 km/h |
+| category | weight | score | measurement | this ride (median / worst) | reference | harsh / critical |
+|---|---|---|---|---|---|---|
+| smoothness | 0.30 | n/a | no such events | | | |
+| braking | 0.25 | **10.0** | hardest slow-down before a stop (4) | 0.07 / 0.11 g | fine <= 0.15, harsh >= 0.30 g | 0 / 0 |
+| starting | 0.10 | **10.0** | hardest acceleration after a stop (3) | 0.02 / 0.08 g | fine <= 0.15, harsh >= 0.30 g | 0 / 0 |
+| turns | 0.20 | n/a | no such events | | | |
+| speed_breakers | 0.15 | n/a | no such events | | | |
 
 ## Tips
 
-- No category scored below 5.
+- No category scored below 5 and no critical moments.
 
-## Moments to look at (lowest-scoring events)
-
-| time in ride | video time | event | measurement | score |
-|---|---|---|---|---|
-| 0.5-24.0 s | -1.0 s | stop | hardest slow-down before a stop: 0.00 g | 10.0 |
-| 0.5-24.0 s | -1.0 s | stop | hardest acceleration after a stop: 0.08 g | 10.0 |
-| 168.5-170.5 s | 167.0 s | stop | hardest slow-down before a stop: 0.11 g | 10.0 |
-| 168.5-170.5 s | 167.0 s | stop | hardest acceleration after a stop: 0.02 g | 10.0 |
-| 171.5-173.5 s | 170.0 s | stop | hardest slow-down before a stop: 0.11 g | 10.0 |
+---
+How this score is calculated: see the scoring method document. Limits and weights: config.yaml -> quality.
