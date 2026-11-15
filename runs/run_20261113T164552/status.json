@@ -1,0 +1,20 @@
+{
+  "phase": "failed",
+  "updated_utc": "2026-11-13T11:15:54.786824+00:00",
+  "run_directory": "runs/run_20261113T164552",
+  "duration_seconds": 900.0,
+  "samples_collected": 0,
+  "camera_enabled": true,
+  "stop_requested": false,
+  "rpi_health": {
+    "cpu_temp_c": 48.199,
+    "max_cpu_temp_c": 48.199,
+    "cpu_freq_mhz": 1800.0,
+    "throttled_hex": "0x50005",
+    "throttled_seen_hex": "0x50005",
+    "status": "NOW: UNDER-VOLTAGE, THROTTLED | since boot: under-voltage, throttling",
+    "run_summary": "during run: UNDER-VOLTAGE, THROTTLED"
+  },
+  "error": "[Errno 5] Input/output error",
+  "synchronized_dataset": null
+}

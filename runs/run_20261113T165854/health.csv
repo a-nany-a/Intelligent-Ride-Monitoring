@@ -1,0 +1,5 @@
+mono_ns,elapsed_ns,utc_time,cpu_temp_c,cpu_freq_mhz,throttled_hex,under_voltage_now,throttled_now,status
+664694018718,,2026-11-13T11:28:55.119+00:00,50.1,1800,0x50005,1,1,"NOW: UNDER-VOLTAGE, THROTTLED | since boot: under-voltage, throttling"
+665705364109,,2026-11-13T11:28:56.130+00:00,50.1,1800,0x50005,1,1,"NOW: UNDER-VOLTAGE, THROTTLED | since boot: under-voltage, throttling"
+666704081428,,2026-11-13T11:28:57.129+00:00,50.6,1800,0x50000,0,0,"since boot: under-voltage, throttling"
+667707380022,,2026-11-13T11:28:58.132+00:00,50.1,1800,0x50000,0,0,"since boot: under-voltage, throttling"

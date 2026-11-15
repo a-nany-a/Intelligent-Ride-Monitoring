@@ -1,0 +1,75 @@
+{
+  "generated_utc": "2026-11-13T09:07:20+00:00",
+  "processor": "sync_processor.py v2",
+  "camera_timing": {
+    "method": "sensor_timestamp_per_frame",
+    "frame0_mono_ns": 321673139007,
+    "frame0_sensor_timestamp_ns": 321664535000,
+    "frame_time_reference": "exposure midpoint of the image centre row",
+    "sensor_readout_ms": 17.849,
+    "median_exposure_ms": 0.48,
+    "uncertainty_ms": 1.0,
+    "pts_vs_sensor_max_diff_ms": 0.091
+  },
+  "imu": {
+    "samples": 15240,
+    "duration_s": 146.562,
+    "mean_period_ms": 9.6176,
+    "period_jitter_std_ms": 0.3459,
+    "max_gap_ms": 45.347,
+    "stalls_over_30ms": 1,
+    "group_delay_ms_removed": 5.39,
+    "failed_reads_held": 50
+  },
+  "gps": {
+    "fixes": 148,
+    "latency_source": "default (Pi clock not synced)",
+    "latency_median_ms": 150.0
+  },
+  "imu_calibration": {
+    "status": "SUCCESSFUL",
+    "problems": [],
+    "warnings": [],
+    "max_residual_mg": 6.29,
+    "file": "/home/esw/esw-m26-46_technomagic/Code/DataCollector/imu_calibration.json"
+  },
+  "rpi_health": {
+    "samples": 151,
+    "cpu_temp_start_c": 46.7,
+    "cpu_temp_max_c": 49.7,
+    "cpu_temp_end_c": 45.8,
+    "seconds_under_voltage": 150,
+    "seconds_throttled": 150
+  },
+  "vehicle_frame": {
+    "moving_seconds": 100.9,
+    "up_source": "mean_acceleration_while_riding",
+    "start_pose_vs_riding_deg": 2.2,
+    "gravity_norm_g": 2.1947,
+    "mount_tilt_from_sensor_z_deg": 34.82,
+    "forward_anisotropy": 14.97,
+    "forward_sign_correlation": 0.547,
+    "gps_lag_s": 0.25,
+    "gps_windows_used": 106,
+    "method": "full (up + forward)",
+    "up_in_sensor_axes": [
+      0.5672,
+      0.0654,
+      0.821
+    ],
+    "forward_in_sensor_axes": [
+      0.8218,
+      0.021,
+      -0.5694
+    ]
+  },
+  "camera": {
+    "frames": 4187,
+    "video_span_s": 144.521,
+    "dropped_frames": 151,
+    "frames_without_imu": 2,
+    "imu_max_bracket_ms": 11.845
+  },
+  "sync_cue_video_time_s": 8.035,
+  "estimated_max_camera_imu_error_ms": 1.5
+}

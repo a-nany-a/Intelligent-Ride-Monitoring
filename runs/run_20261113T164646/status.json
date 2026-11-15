@@ -1,0 +1,27 @@
+{
+  "phase": "failed",
+  "updated_utc": "2026-11-13T11:19:04.162359+00:00",
+  "run_directory": "runs/run_20261113T164646",
+  "duration_seconds": 900.0,
+  "samples_collected": 49,
+  "camera_enabled": true,
+  "stop_requested": false,
+  "gps": {
+    "status": "VALID",
+    "satellites_tracked": 4,
+    "speed_kmh": 1.642724,
+    "hdop": 1.79
+  },
+  "imu_calibration_status": "SUCCESSFUL",
+  "rpi_health": {
+    "cpu_temp_c": 49.173,
+    "max_cpu_temp_c": 50.634,
+    "cpu_freq_mhz": 700.0,
+    "throttled_hex": "0x50000",
+    "throttled_seen_hex": "0x50000",
+    "status": "since boot: under-voltage, throttling",
+    "run_summary": "during run: no under-voltage or throttling"
+  },
+  "error": "Camera process terminated unexpectedly with code 255. See camera.stderr.log",
+  "synchronized_dataset": "/home/esw/esw-m26-46_technomagic/runs/run_20261113T164646/imu_camera_synced_v2.csv"
+}

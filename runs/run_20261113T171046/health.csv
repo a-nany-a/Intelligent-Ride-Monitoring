@@ -1,0 +1,11 @@
+mono_ns,elapsed_ns,utc_time,cpu_temp_c,cpu_freq_mhz,throttled_hex,under_voltage_now,throttled_now,status
+140221847487,,2026-11-13T11:40:46.968+00:00,49.7,1800,0x50000,0,0,"since boot: under-voltage, throttling"
+141233192996,,2026-11-13T11:40:47.980+00:00,49.7,1800,0x50000,0,0,"since boot: under-voltage, throttling"
+142234454648,,2026-11-13T11:40:48.981+00:00,50.1,1800,0x50000,0,0,"since boot: under-voltage, throttling"
+143236939583,,2026-11-13T11:40:49.983+00:00,51.1,1800,0x50000,0,0,"since boot: under-voltage, throttling"
+144235960645,786952108,2026-11-13T11:40:50.982+00:00,52.1,1800,0x50005,1,1,"NOW: UNDER-VOLTAGE, THROTTLED | since boot: under-voltage, throttling"
+145236737291,1787728754,2026-11-13T11:40:51.983+00:00,50.1,1800,0x50005,1,1,"NOW: UNDER-VOLTAGE, THROTTLED | since boot: under-voltage, throttling"
+146233361291,2784352754,2026-11-13T11:40:52.980+00:00,50.1,1800,0x50000,0,0,"since boot: under-voltage, throttling"
+147236290827,3787282290,2026-11-13T11:40:53.983+00:00,52.1,1800,0x50005,1,1,"NOW: UNDER-VOLTAGE, THROTTLED | since boot: under-voltage, throttling"
+148235959948,4786951411,2026-11-13T11:40:54.982+00:00,52.1,1800,0x50000,0,0,"since boot: under-voltage, throttling"
+149235418888,5786410351,2026-11-13T11:40:55.982+00:00,51.1,1800,0x50005,1,1,"NOW: UNDER-VOLTAGE, THROTTLED | since boot: under-voltage, throttling"

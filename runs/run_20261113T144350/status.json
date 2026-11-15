@@ -1,0 +1,27 @@
+{
+  "phase": "failed",
+  "updated_utc": "2026-11-13T09:14:20.141021+00:00",
+  "run_directory": "runs/run_20261113T144350",
+  "duration_seconds": 900.0,
+  "samples_collected": 2072,
+  "camera_enabled": true,
+  "stop_requested": false,
+  "gps": {
+    "status": "VALID",
+    "satellites_tracked": 9,
+    "speed_kmh": 5.920844000000001,
+    "hdop": 0.97
+  },
+  "imu_calibration_status": "SUCCESSFUL",
+  "rpi_health": {
+    "cpu_temp_c": 55.991,
+    "max_cpu_temp_c": 57.452,
+    "cpu_freq_mhz": 1800.0,
+    "throttled_hex": "0x50005",
+    "throttled_seen_hex": "0x50005",
+    "status": "NOW: UNDER-VOLTAGE, THROTTLED | since boot: under-voltage, throttling",
+    "run_summary": "during run: UNDER-VOLTAGE, THROTTLED"
+  },
+  "error": "[Errno 5] Input/output error",
+  "synchronized_dataset": "/home/esw/esw-m26-46_technomagic/runs/run_20261113T144350/imu_camera_synced_v2.csv"
+}
