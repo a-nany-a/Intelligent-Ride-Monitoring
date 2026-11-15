@@ -4,40 +4,18 @@ This guide explains how to set up the hardware, configure the Raspberry Pi seria
 
 ---
 
-## 1. Hardware Pinout & Wiring
+For hardware pinout and initial wiring, see the master [Root Setup Guide](../../setup.md).
 
-| Sensor / Module | Sensor Pin | Raspberry Pi 4/5 Pin | GPIO / Interface | Notes |
-| :--- | :--- | :--- | :--- | :--- |
-| **MPU-6500 IMU** | VCC | Pin 1 (3.3V) | 3.3V Power | |
-| | GND | Pin 9 (GND) | Ground | |
-| | SCL | Pin 5 | GPIO 3 (I2C1 SCL) | Pull-up onboard |
-| | SDA | Pin 3 | GPIO 2 (I2C1 SDA) | Address `0x68` |
-| **GPS / GNSS Module** | VCC | **Pin 2 or 4 (5.0V)** | 5V Power | **Crucial:** NEO-6M-0-001 breakout boards have an onboard 3.3V LDO. Connecting 5V ensures stable 3.3V to the u-blox chip and full bias power to the active antenna LNA. |
-| **(u-blox NEO-6M-0-001)** | GND | Pin 6 (GND) | Ground | Common Ground |
-| | TXD | Pin 10 | GPIO 15 (UART RXD0) | GPS transmits NMEA & UBX telemetry to Pi |
-| | RXD | Pin 8 | GPIO 14 (UART TXD0) | **Crucial:** Pi transmits UBX commands (Automotive Model & Rate config) to GPS |
-| | PPS | (Optional) | GPIO / LED | Blinks at 1 Hz when 3D fix is acquired |
-| **Camera Module 3** | CSI Ribbon | CSI Port | Camera Interface | Ensure ribbon cable is seated firmly |
+## 1. Software Installation & Serial Port Configuration
 
-> [!IMPORTANT]
-> **NEO-6M Antenna Placement & Scooter Hardening:**
-> - The ceramic patch antenna must be facing **straight UP toward the open sky** (metallic ground plane on bottom, ceramic square on top).
-> - Keep the GPS antenna at least **15–20 cm away** from the Raspberry Pi CPU/USB 3.0 ports and camera ribbon cable to prevent RF desensitization.
-> - Ensure the tiny gold U.FL coaxial antenna connector is firmly clicked into the module and immobilized with tape so scooter vibrations cannot wiggle it loose.
-
-
----
-
-## 2. Software Installation & Serial Port Configuration
-
-### Step 2.1: Install Dependencies
+### Step 1.1: Install Dependencies
 ```bash
 sudo apt update
 sudo apt install -y python3-pip python3-smbus i2c-tools rpicam-apps
 python3 -m pip install --user smbus2 pyserial pynmea2
 ```
 
-### Step 2.2: Disable Linux Serial Console & Configure UART
+### Step 1.2: Disable Linux Serial Console & Configure UART
 By default, Raspberry Pi OS runs `serial-getty` on `/dev/serial0`, which intercepts UART bytes and corrupts GPS NMEA sentences (causing fragmented sentences like `$GPRMC,105` and persistent "NO FIX").
 
 Run the automated setup script:
@@ -48,7 +26,7 @@ sudo reboot
 
 *(Alternatively via `sudo raspi-config` -> Interface Options -> Serial Port: Login Shell: **No**, Serial Hardware: **Yes**).*
 
-### Step 2.3: Headless VNC setup for power-bank field collection
+### Step 1.3: Headless VNC setup for power-bank field collection
 
 VNC is configured in Raspberry Pi OS; it does **not** require a change to the sensor code. Install the desktop edition of Raspberry Pi OS (VNC is not available on Raspberry Pi OS Lite), configure the Pi to join your phone hotspot or another trusted Wi-Fi network, and enable SSH during imaging as a fallback.
 
@@ -71,18 +49,21 @@ The collector now writes `status.json` inside each run directory once per second
 
 ---
 
-## 3. Sensor Testing & Diagnostics
+## 2. Sensor Testing & Diagnostics
 
-### 3.1 Verify IMU (I2C)
+### 2.1 Verify IMU (I2C)
 ```bash
-i2cdetect -y 1
 # Should show 0x68 active on the grid
+i2cdetect -y 1
 
-python3 Code/Testing/imu_calibrated.py
+# Run 6-position accelerometer and gyroscope calibration:
+python3 Code/Testing/imu_calibrate.py
+
 # Verify calibrated accelerometer (~1.0g on Z when level) and gyroscope (~0 deg/s when static)
+python3 Code/Testing/imu_calibrated.py
 ```
 
-### 3.2 GPS Hardware Diagnostics & Satellite Signal Monitor
+### 2.2 GPS Hardware Diagnostics & Satellite Signal Monitor
 Run the interactive diagnostic dashboard:
 ```bash
 python3 Code/Testing/gps_diagnostic.py
@@ -94,19 +75,19 @@ This displays:
 - Latitude, Longitude, Altitude, Speed (km/h & knots), Heading, and HDOP precision
 - System warnings if `serial-getty` is still intercepting the port.
 
-### 3.3 Standalone GPS Logger
+### 2.3 Standalone GPS Logger
 ```bash
 python3 Code/Testing/gps_logger.py
 ```
 
-### 3.4 Verify Camera Module 3
+### 2.4 Verify Camera Module 3
 ```bash
 bash Code/Testing/camera_test.sh
 ```
 
 ---
 
-## 4. Synchronized Data Collection
+## 3. Synchronized Data Collection
 
 `sensor_logger.py` logs the Camera, GPS, and MPU-6500 IMU simultaneously mapped to a single monotonic timebase (`time.monotonic_ns()`).
 
@@ -168,7 +149,7 @@ drift. If the raw video and PTS files do not contain exactly the same number of
 frames, the command stops instead of producing a potentially misaligned video.
 To replace only an existing review output, add `--overwrite`.
 
-### 5. Multi-Modal Synchronization Verification & Post-Processing
+### 4. Multi-Modal Synchronization Verification & Post-Processing
 
 #### Automated Synchronization Processing (on any run):
 ```bash

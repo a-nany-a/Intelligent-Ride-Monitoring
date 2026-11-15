@@ -5,9 +5,9 @@ After=network-online.target
 
 [Service]
 Type=simple
-User=YOUR_PI_USER
-WorkingDirectory=/home/YOUR_PI_USER/esw-m26-46_technomagic
-ExecStart=/usr/bin/python3 Code/DataCollector/sensor_logger.py --duration 300 --gps-lock-timeout 90 --status-file /home/YOUR_PI_USER/esw-m26-46_technomagic/current_status.json --live-model
+User=esw
+WorkingDirectory=/home/esw/esw-m26-46_technomagic
+ExecStart=/usr/bin/python3 Code/DataCollector/sensor_logger.py --duration 300 --gps-lock-timeout 90 --status-file /home/esw/esw-m26-46_technomagic/current_status.json --live-model
 KillSignal=SIGTERM
 TimeoutStopSec=960
 Restart=no
