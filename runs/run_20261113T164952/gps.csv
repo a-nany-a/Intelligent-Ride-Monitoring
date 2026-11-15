@@ -1,2 +1,0 @@
-arrival_mono_ns,elapsed_ns,arrival_utc_time,nmea_time_utc,nmea_date,latitude,longitude,altitude_m,speed_kmh,speed_knots,course_deg,sats_tracked,hdop,status,raw_sentence
-125713557201,0,2026-11-13T11:19:56.139169+00:00,111959.00,131126,17.446278,78.348981,,0.15,0.08,0.0,0,,VALID,"$GPRMC,111959.00,A,1726.77666,N,07820.93884,E,0.082,,131126,,,A*7F"
