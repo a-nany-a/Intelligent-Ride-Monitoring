@@ -28,6 +28,7 @@ import shutil
 import signal
 import sys
 import time
+from datetime import timedelta, timezone
 from pathlib import Path
 
 import numpy as np
@@ -149,6 +150,8 @@ def follow(cfg, bundle, base, run_dir: Path, status_path: Path | None, report_ev
     sc = StreamClassifier(cfg, bundle)
     parts, next_step, next_report, last_growth = [], None, None, time.time()
     live_csv = run_dir / "live_events.csv"
+    tz = timezone(timedelta(hours=cfg["quality"].get("report_timezone_hours", 5.5)))
+    t0 = None                                     # UTC time of elapsed_s = 0 (from imu.csv utc_time)
     stop = {"now": False}
     for s in (signal.SIGINT, signal.SIGTERM):
         signal.signal(s, lambda *_: stop.update(now=True))
@@ -158,6 +161,8 @@ def follow(cfg, bundle, base, run_dir: Path, status_path: Path | None, report_ev
         if len(new):
             last_growth = time.time()
             parts.append(new)
+            if t0 is None:
+                t0 = ride_start_utc(new)
             ts = new.elapsed_s.to_numpy()
             acc = new[["ax_g", "ay_g", "az_g"]].to_numpy(float)
             gyr = new[["gx_deg_s", "gy_deg_s", "gz_deg_s"]].to_numpy(float)
@@ -172,9 +177,12 @@ def follow(cfg, bundle, base, run_dir: Path, status_path: Path | None, report_ev
                 if ts[i] >= next_step:
                     next_step += 0.5
                     for e in sc.step(ts[i]):
+                        clock = lambda x: (t0 + timedelta(seconds=float(x))).astimezone(tz).strftime("%H:%M:%S") if t0 else "--:--:--"
+                        e = {**e, "start_clock": clock(e["start_s"]), "end_clock": clock(e["end_s"])}
                         pd.DataFrame([e]).to_csv(live_csv, mode="a", header=not live_csv.exists(), index=False)
-                        if e["label"] != "straight":
-                            print(f"[live] {e['start_s']:7.1f}-{e['end_s']:7.1f} s  {e['label']:13s} "
+                        if True:                  # print every segment, straight included
+                            print(f"[live] {e['end_clock']}  {e['label']:13s} finished  "
+                                  f"({e['start_clock']}-{e['end_clock']}, {e['start_s']:.1f}-{e['end_s']:.1f} s) "
                                   f"conf {e['confidence']:.2f}", flush=True)
             sc._last_spd = last_spd
             if ts[-1] >= next_report:

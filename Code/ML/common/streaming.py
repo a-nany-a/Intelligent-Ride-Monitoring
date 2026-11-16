@@ -103,14 +103,15 @@ class StreamClassifier:
             vals = [x for x in self.recent if x != "speed_breaker"]
             lab = max(set(vals), key=vals.count) if vals else lab
         tc = now - self.lag
+        pl = float(P[self.classes.index(lab)])   # probability of the label we report (may differ from argmax after smoothing)
         out = []
         if self.cur is None:
-            self.cur = dict(label=lab, start_s=tc, end_s=tc, conf=[P.max()], ride=None)
+            self.cur = dict(label=lab, start_s=tc, end_s=tc, conf=[pl], ride=None)
         elif lab == self.cur["label"]:
-            self.cur["end_s"] = tc; self.cur["conf"].append(P.max())
+            self.cur["end_s"] = tc; self.cur["conf"].append(pl)
         else:
             out.append(self._finish(ride))
-            self.cur = dict(label=lab, start_s=tc, end_s=tc, conf=[P.max()])
+            self.cur = dict(label=lab, start_s=tc, end_s=tc, conf=[pl])
         return [e for e in out if e]
 
     def _finish(self, ride):

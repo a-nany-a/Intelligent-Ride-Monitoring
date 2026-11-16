@@ -6,7 +6,7 @@ Started 17:49:18 IST on 2026-10-18, duration 9.4 min, about 1.9 km, top speed 27
 
 Base score (weighted average of the categories): **6.6**. Penalties: 1 harsh moment(s): -0.25.
 
-> Gaps to people/vehicles were not measured on this device (config quality.proximity.on_pi).
+> Gaps to people/vehicles were not measured (no video, no camera sync or no ultralytics).
 
 ## Critical and harsh moments: 0 critical, 1 harsh (0.5 per km)
 
