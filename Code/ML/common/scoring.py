@@ -36,10 +36,13 @@ METRICS = {
     "vehicle_gap_m":   (None, False, "m", "closest vehicle ahead while speeding up"),
     "person_ttc_s":    (None, False, "s", "time to contact with a person in the path"),
     "vehicle_ttc_s":   (None, False, "s", "time to contact with a vehicle in the path"),
+    # Depth-perception metrics
+    "fwd_clearance":   (None, False, "depth-units", "forward clearance from depth map"),
+    "road_texture":    ("environment", True, "depth-std", "road surface unevenness (depth texture)"),
 }
 EVENT_CATEGORY = {"straight": "smoothness", "left_turn": "turns", "right_turn": "turns", "u_turn": "turns",
                   "speed_breaker": "speed_breakers", "stop": "starting"}   # stop -> the pull-away after it
-PROXIMITY = {"person_gap_m", "vehicle_gap_m", "person_ttc_s", "vehicle_ttc_s"}
+PROXIMITY = {"person_gap_m", "vehicle_gap_m", "person_ttc_s", "vehicle_ttc_s", "fwd_clearance"}
 VIBRATION_UNUSABLE = {"straight_jerk", "bump_jolt_g", "turn_steer_jerk", "turn_lat_g"}
 VEHICLE_DEPENDENT = {"straight_jerk", "bump_jolt_g", "turn_steer_jerk", "turn_lat_g"}
 NAMES = {"straight": "straight", "stop": "stop", "left_turn": "left turn", "right_turn": "right turn",
@@ -62,6 +65,9 @@ TIPS = {
     "person_ttc_s": "You were heading towards a person with little time to stop ({v}). Slow down early when "
                     "people are on your path.",
     "vehicle_ttc_s": "You closed in on a vehicle ahead with little time to stop ({v}). Brake earlier and keep distance.",
+    "fwd_clearance": "You closed in dangerously on obstacles or surfaces ahead ({v}). "
+                     "Maintain a safer forward gap.",
+    "road_texture":  "The road surface texture detected by the camera showed uneven/damaged asphalt ({v}).",
 }
 
 
@@ -137,6 +143,12 @@ def event_metrics(ride, events, cfg, gaps: pd.DataFrame | None = None):
             if ok.any():
                 k = np.argmin(np.where(ok, vals, np.inf))
                 add(e, f"{kind}_ttc_s", vals[k], at=gt[m][k])
+        if "forward_clearance" in gaps:
+            vals = gaps["forward_clearance"].to_numpy()[m]
+            ok = np.isfinite(vals)
+            if ok.any():
+                k = np.argmin(np.where(ok, vals, np.inf))
+                add(e, "fwd_clearance", vals[k], at=gt[m][k])
 
     for e in events:
         s, en = e["start_s"], e["end_s"]
@@ -174,6 +186,19 @@ def event_metrics(ride, events, cfg, gaps: pd.DataFrame | None = None):
                     add(e, "bump_speed_kmh", X[w, 6].mean(), at=c)
                 add(e, "bump_jolt_g", np.abs(ride.acc_up_hp[w]).max(), at=c)
             proximity(e, c - 2, c + 1)
+
+    # --- Road surface texture context from camera depth (info-only, not scored against rider) ---
+    if gaps is not None and len(gaps) and "road_texture" in gaps.columns:
+        rt_vals = gaps["road_texture"].dropna().to_numpy(float)
+        rt_vals = rt_vals[np.isfinite(rt_vals)]
+        if len(rt_vals) >= 5:
+            median_rt = float(np.median(rt_vals))
+            cat = METRICS["road_texture"][0]
+            rows.append(dict(event="ride", start_s=float(ride.t[0]),
+                             end_s=float(ride.t[-1]), video_time_s=np.nan,
+                             category=cat, metric="road_texture",
+                             value=median_rt, at_s=float(ride.t[0])))
+
     df = pd.DataFrame(rows, columns=["event", "start_s", "end_s", "video_time_s", "category", "metric", "value", "at_s"])
     if ride.vibration and len(df):
         df = df[~df.metric.isin(VIBRATION_UNUSABLE)]
@@ -219,14 +244,14 @@ def score_absolute(v, fine, harsh):
 
 def metric_mode(cfg, scoring, m):
     q = cfg["quality"]
+    if m in q.get("info_only", []):
+        return "info"
     if m in PROXIMITY:
         return "absolute"
     if scoring == "relative":
         return "relative"
     if m in q["absolute"]:
         return "absolute"
-    if m in q.get("info_only", []):
-        return "info"
     return "relative"
 
 
@@ -239,6 +264,8 @@ def severity(cfg, m, v, base_vals, mode="relative"):
     if crit is not None and worse(v, crit):
         return "critical"
     if m in q["absolute"] and worse(v, q["absolute"][m][1]):
+        return "harsh"
+    if m in q.get("proximity", {}).get("limits", {}) and worse(v, q["proximity"]["limits"][m][1]):
         return "harsh"
     if mode == "relative" and len(base_vals) >= 20 and m not in PROXIMITY:
         p = np.percentile(base_vals, q.get("harsh_percentile", 95) if lower else 100 - q.get("harsh_percentile", 95))
@@ -405,7 +432,7 @@ def write_report(cfg, od, run, ride, ev, res, has_video=False, t0_utc=None, note
 
     # categories
     L += ["", "## Scores per category", "",
-          "Each measurement is scored 1-10. Braking, starting, turn g-force and gaps to people/vehicles use fixed limits; "
+          "Each measurement is scored 1-10. Braking, starting, turn g-force, gaps to people/vehicles and forward clearance use fixed limits; "
           "smoothness, steering jerk and speed breakers are compared with our recorded rides (same scooter where it matters). "
           "Within a measurement, bad events weigh more than good ones (badness-weighted mean).", "",
           "| category | weight | score | measurement | this ride (median / worst) | reference | harsh / critical |",
@@ -418,7 +445,7 @@ def write_report(cfg, od, run, ride, ev, res, has_video=False, t0_utc=None, note
         for m, x in cats[c].items():
             if m in PROXIMITY:
                 lim = q["proximity"]["limits"][m]
-                ref = f"fine >= {lim[0]:.1f}, harsh <= {lim[1]:.1f} m"
+                ref = f"fine >= {lim[0]:.2f}, harsh <= {lim[1]:.2f} {x['unit']}" if "m" not in x["unit"] else f"fine >= {lim[0]:.1f}, harsh <= {lim[1]:.1f} m"
             elif m in q["absolute"] and res["scoring"] != "relative":
                 ref = f"fine <= {q['absolute'][m][0]:.2f}, harsh >= {q['absolute'][m][1]:.2f} {x['unit']}"
             else:
@@ -427,6 +454,15 @@ def write_report(cfg, od, run, ride, ev, res, has_video=False, t0_utc=None, note
                      f"{f'**{cat_scores[c]:.1f}**' if first and c in cat_scores else ''} | {x['name']} ({x['n']}) | "
                      f"{x['median']:.2f} / {x['worst']:.2f} {x['unit']} | {ref} | {x['n_harsh']} / {x['n_critical']} |")
             first = False
+
+    # Road conditions context from depth perception (informative, not penalising rider)
+    env_rows = em[em.metric == "road_texture"]
+    if len(env_rows):
+        rt_val = float(env_rows.iloc[0]["value"])
+        desc = "Smooth / flat road" if rt_val < 0.12 else ("Moderate road roughness" if rt_val < 0.25 else "Rough / uneven road")
+        L += ["", "## Road Surface Conditions (Context from Depth Perception)", "",
+              f"- **Measured road surface texture**: {rt_val:.3f} depth-std ({desc})",
+              "- *Contextual information: Road roughness describes the road environment and does not penalise the rider's score.*"]
 
     tips = []
     for c, s in sorted(cat_scores.items(), key=lambda kv: kv[1]):

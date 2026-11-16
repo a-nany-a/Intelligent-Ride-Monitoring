@@ -152,6 +152,7 @@ quality:
     bump_speed_kmh: 25      # crossing a speed breaker this fast can throw the rider
     person_ttc_s: 1.0       # less than 1 s from reaching a person in the path, not braking
     vehicle_ttc_s: 0.8      # less than 0.8 s from reaching a vehicle in the path, not braking
+    fwd_clearance: 0.10     # forward clearance from depth < 0.10 is a critical near-collision moment
                             # (gaps to people/vehicles beside the path can be at most HARSH)
   harsh_percentile: 95      # relative measurements: worse than 95% of our recorded events = HARSH
   aggregation:
@@ -178,6 +179,7 @@ quality:
       vehicle_gap_m: [4.0, 2.0]
       person_ttc_s: [4.0, 2.0]   # [fine, harsh] in seconds to contact
       vehicle_ttc_s: [3.0, 1.5]
+      fwd_clearance: [0.45, 0.20] # [fine, harsh] forward clearance depth units (fine >= 0.45, harsh <= 0.20)
     on_pi: true             # also run in the post-ride report on the Pi
     fps_pi: 1.0             # frames per second scanned on the Pi (slower CPU)
   report_timezone_hours: 5.5
@@ -189,7 +191,7 @@ quality:
     brake_peak_g: [0.15, 0.30]   # car telematics usually call >0.3-0.4 g "harsh"; GPS smooths short peaks,
     start_peak_g: [0.15, 0.30]   #   so the limits are set a bit lower. QUESTION FOR THE PROFESSOR.
     turn_lat_g: [0.20, 0.35]     # two-wheelers lean in turns; comfortable limit assumed lower than cars
-  info_only: [turn_entry_kmh]    # shown in the report but not scored (turn g-force already covers it)
+  info_only: [turn_entry_kmh, road_texture]  # shown in the report as context but not scored
   experienced_runs: [run_20261018T165607, run_20261018T160306, run_20261004T171924]   # named by the team
   min_categories: 3         # fewer measurable categories -> overall score marked PARTIAL, not ranked
   tip_below: 5.0            # a category scoring below this (below typical) gets a tip
