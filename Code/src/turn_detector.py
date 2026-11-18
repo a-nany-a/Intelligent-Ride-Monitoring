@@ -86,6 +86,7 @@ class TurnDetector:
                 last_active_j = i
                 pause_time = 0.0
                 counter_time = 0.0
+                first_counter_j = None
 
                 while j < n:
                     r = motion_records[j]
@@ -107,6 +108,7 @@ class TurnDetector:
                         last_active_j = j
                         pause_time = 0.0
                         counter_time = 0.0
+                        first_counter_j = None
                     elif curr_sign == turn_sign:
                         # Low rate in the same direction: still turning or easing out
                         accum_deg += r.get("yaw_delta_deg", 0.0)
@@ -116,6 +118,8 @@ class TurnDetector:
                             break
                     else:
                         # Opposite steering: allow brief counter-steer/wheel centering
+                        if first_counter_j is None:
+                            first_counter_j = j
                         counter_time += r.get("dt", 0.1)
                         if counter_time > self.counter_steer_tolerance:
                             break
@@ -195,7 +199,12 @@ class TurnDetector:
                                 ),
                             })
 
-                i = max(j, i + 1)
+                # Advance index: if counter-steering occurred, resume from where the opposite
+                # steering began so that immediate turns/U-turns in the reverse direction are not skipped.
+                if first_counter_j is not None:
+                    i = max(first_counter_j, i + 1)
+                else:
+                    i = max(last_active_j + 1, i + 1)
             else:
                 i += 1
 
