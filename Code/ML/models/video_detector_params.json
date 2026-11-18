@@ -9,27 +9,33 @@
     "merge_gap_sec": 1.5
   },
   "turn": {
-    "min_yaw_rate": 3.5,
+    "min_yaw_rate": 4.0,
     "min_peak_yaw_rate": 15.0,
-    "min_avg_yaw_rate": 5.5,
+    "min_avg_yaw_rate": 6.0,
     "min_yaw_jerk": 14.0,
-    "min_turn_deg": 14.0,
-    "max_turn_deg": 75.0,
-    "max_turn_duration": 7.0,
+    "min_turn_deg": 30.0,
+    "max_turn_deg": 60.0,
+    "max_turn_duration": 7.5,
     "min_uturn_duration": 3.0,
-    "max_uturn_duration": 15.0,
-    "counter_steer_tolerance": 1.0,
-    "stationary_pause_tolerance": 2.0,
-    "uturn_threshold_deg": 75.0
+    "max_uturn_duration": 25.0,
+    "uturn_threshold_deg": 60.0,
+    "uturn_fast_deg": 45.0,
+    "uturn_fast_peak": 30.0,
+    "uturn_fast_min_dur": 3.0,
+    "counter_steer_tolerance": 3.0,
+    "same_dir_gap_tolerance": 2.5,
+    "stationary_pause_tolerance": 3.0
   },
   "bump": {
     "min_pos_pitch_rate": 1.8,
     "min_neg_pitch_rate": 1.8,
     "min_p2p_pitch_rate": 6.5,
     "min_pitch_accel": 35.0,
-    "max_yaw_rate": 20.0,
+    "min_dy_spike": 1.5,
+    "max_yaw_rate": 18.0,
+    "min_road_mag": 0.35,
     "merge_gap_sec": 1.6,
-    "min_bump_separation": 2.2
+    "min_bump_separation": 1.8
   },
   "note": "Physical kinematic axes-and-jerk thresholds for dashcam video event detection"
 }

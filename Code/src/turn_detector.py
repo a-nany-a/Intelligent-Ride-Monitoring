@@ -25,17 +25,21 @@ class TurnDetector:
 
     def __init__(
         self,
-        min_yaw_rate=3.0,             # Threshold to detect active steering onset (°/s)
-        min_peak_yaw_rate=10.0,       # Minimum peak yaw rate for standard LEFT/RIGHT turn (°/s)
-        min_avg_yaw_rate=4.5,         # Minimum average yaw rate (°/s) to reject gradual road curves
-        min_turn_deg=25.0,            # Minimum degrees accumulated for standard LEFT/RIGHT turn
-        max_turn_deg=75.0,            # Upper bound for standard turn (above this is U-turn)
-        max_turn_duration=8.0,        # Maximum realistic duration for standard intersection turn (s)
-        uturn_threshold_deg=75.0,     # Heading change threshold indicating U-turn reversal (°)
-        min_uturn_duration=3.5,       # Minimum duration for U-turn (s)
+        min_yaw_rate=4.0,             # Threshold to detect active steering onset (°/s)
+        min_peak_yaw_rate=15.0,       # Minimum peak yaw rate for standard LEFT/RIGHT turn (°/s)
+        min_avg_yaw_rate=6.0,         # Minimum average yaw rate (°/s) to reject gradual road curves
+        min_turn_deg=30.0,            # Minimum degrees accumulated for standard corner turn (slight deviations stay STRAIGHT)
+        max_turn_deg=60.0,            # Upper bound for standard turn (above this is U-turn)
+        max_turn_duration=7.5,        # Maximum realistic duration for standard intersection turn (s)
+        uturn_threshold_deg=60.0,     # Heading change threshold indicating U-turn reversal (°)
+        uturn_fast_deg=45.0,          # Lower degree threshold for fast tight U-turns (high peak yaw rate)
+        uturn_fast_peak=30.0,         # Peak yaw rate required for fast-turn U-turn fallback (°/s)
+        uturn_fast_min_dur=3.0,       # Min duration for fast-turn U-turn fallback (s)
+        min_uturn_duration=3.0,       # Minimum duration for U-turn (s)
         max_uturn_duration=25.0,      # Maximum duration for U-turn (s)
-        counter_steer_tolerance=1.5,  # Seconds of opposite steering to absorb during a maneuver
-        stationary_pause_tolerance=2.5,  # Seconds of stationary pause to absorb (waiting in turn)
+        counter_steer_tolerance=3.0,  # Seconds of opposite steering to absorb during a maneuver (avoids splitting U-turns)
+        same_dir_gap_tolerance=2.5,   # Seconds of low-rate same-direction gap to absorb (easing out of turn)
+        stationary_pause_tolerance=3.0,  # Seconds of stationary pause to absorb (waiting in turn)
         **kwargs,                      # Absorb extra params from video_detector_params.json
     ):
         self.min_yaw_rate = min_yaw_rate
@@ -45,9 +49,13 @@ class TurnDetector:
         self.max_turn_deg = max_turn_deg
         self.max_turn_duration = max_turn_duration
         self.uturn_threshold_deg = uturn_threshold_deg
+        self.uturn_fast_deg = uturn_fast_deg
+        self.uturn_fast_peak = uturn_fast_peak
+        self.uturn_fast_min_dur = uturn_fast_min_dur
         self.min_uturn_duration = min_uturn_duration
         self.max_uturn_duration = max_uturn_duration
         self.counter_steer_tolerance = counter_steer_tolerance
+        self.same_dir_gap_tolerance = same_dir_gap_tolerance
         self.stationary_pause_tolerance = stationary_pause_tolerance
 
     def detect_turns(self, motion_records):
@@ -65,8 +73,11 @@ class TurnDetector:
             rec = motion_records[i]
             yaw_rate = rec.get("yaw_rate_dps", 0.0)
 
-            # Check if active steering begins
-            if abs(yaw_rate) >= self.min_yaw_rate and not rec.get("is_stationary", False):
+            # Check if active steering begins.
+            # Skip records with very high road flow (speed bump shock or large optical-flow spike)
+            # so that bump noise cannot initiate a turn window and consume the upcoming U-turn.
+            road_mag = rec.get("road_mag", 0.0)
+            if abs(yaw_rate) >= self.min_yaw_rate and not rec.get("is_stationary", False) and road_mag < 6.0:
                 turn_sign = 1 if yaw_rate > 0 else -1
                 start_t = rec["timestamp"]
                 accum_deg = 0.0
@@ -97,10 +108,11 @@ class TurnDetector:
                         pause_time = 0.0
                         counter_time = 0.0
                     elif curr_sign == turn_sign:
-                        # Low rate in the same direction
+                        # Low rate in the same direction: still turning or easing out
                         accum_deg += r.get("yaw_delta_deg", 0.0)
+                        last_active_j = j
                         gap = r["timestamp"] - motion_records[last_active_j]["timestamp"]
-                        if gap > 1.5:
+                        if gap > self.same_dir_gap_tolerance:
                             break
                     else:
                         # Opposite steering: allow brief counter-steer/wheel centering
@@ -119,14 +131,24 @@ class TurnDetector:
 
                     # -------------------------------------------------------------
                     # CATEGORY 1: U-TURN
-                    # Large accumulated rotation (>= 75°) indicating heading reversal.
+                    # Heading reversal criteria (ANY of the following):
+                    #   a) Accumulated rotation >= uturn_threshold_deg (60°)
+                    #   b) Fast tight scooter U-turn: >= uturn_fast_deg (45°),
+                    #      peak yaw rate >= uturn_fast_peak (30°/s),
+                    #      and duration >= uturn_fast_min_dur (3.0s)
+                    #   c) Legacy fallback: >= 55° with duration >= 4.0s, peak >= 22°/s
                     # Must NEVER be classified as a simple LEFT or RIGHT.
                     # -------------------------------------------------------------
-                    if abs_accum >= self.uturn_threshold_deg:
+                    is_uturn = (
+                        abs_accum >= self.uturn_threshold_deg
+                        or (abs_accum >= self.uturn_fast_deg and peak_rate >= self.uturn_fast_peak and duration >= self.uturn_fast_min_dur)
+                        or (abs_accum >= 55.0 and duration >= 4.0 and peak_rate >= 22.0)
+                    )
+                    if is_uturn:
                         if duration >= self.min_uturn_duration and duration <= self.max_uturn_duration:
                             confidence = min(
                                 0.98,
-                                0.82 + min(0.16, (abs_accum - self.uturn_threshold_deg) / 40.0 * 0.16),
+                                0.84 + min(0.14, max(0.0, abs_accum - 45.0) / 55.0 * 0.14),
                             )
                             direction_str = "left" if accum_deg > 0 else "right"
                             events.append({
@@ -145,12 +167,13 @@ class TurnDetector:
                     # -------------------------------------------------------------
                     # CATEGORY 2: STANDARD INTERSECTION TURN (LEFT / RIGHT)
                     # Must be a discrete corner turn:
-                    # - Accumulated degrees between 25° and 75°
-                    # - Duration <= 8.0s (not a prolonged winding road)
-                    # - Peak yaw rate >= 10.0°/s (not a gentle drift)
-                    # - Average yaw rate >= 4.5°/s (not a slow curve)
+                    # - Accumulated degrees between min_turn_deg (30°) and uturn_threshold_deg (60°)
+                    # - Duration <= 7.5s (not a prolonged winding road)
+                    # - Peak yaw rate >= 15.0°/s (not a gentle drift)
+                    # - Average yaw rate >= 6.0°/s (not a slow curve)
+                    # Slight deviations (< 30°) are rejected and remain STRAIGHT.
                     # -------------------------------------------------------------
-                    elif self.min_turn_deg <= abs_accum < self.max_turn_deg:
+                    elif self.min_turn_deg <= abs_accum < self.uturn_threshold_deg:
                         is_genuine_turn = (
                             duration <= self.max_turn_duration
                             and peak_rate >= self.min_peak_yaw_rate
@@ -158,7 +181,7 @@ class TurnDetector:
                         )
                         if is_genuine_turn:
                             label = "LEFT" if accum_deg > 0 else "RIGHT"
-                            confidence = min(0.95, 0.72 + min(0.23, abs_accum / 75.0 * 0.23))
+                            confidence = min(0.95, 0.75 + min(0.20, abs_accum / 60.0 * 0.20))
                             events.append({
                                 "label": label,
                                 "start_time": round(start_t, 2),
@@ -176,4 +199,43 @@ class TurnDetector:
             else:
                 i += 1
 
-        return events
+        # Pass 2: Merge chained / multi-phase turns in the same direction into a single U-turn
+        # (e.g. right turn followed closely by another right turn that together reverse heading)
+        if len(events) < 2:
+            return events
+
+        merged = []
+        skip_next = False
+        for k in range(len(events)):
+            if skip_next:
+                skip_next = False
+                continue
+            ev1 = events[k]
+            if k + 1 < len(events):
+                ev2 = events[k + 1]
+                t_gap = ev2["start_time"] - ev1["end_time"]
+                same_dir = (ev1["label"] == ev2["label"]) or ("U_TURN" in (ev1["label"], ev2["label"]))
+                deg1 = abs(ev1.get("accumulated_degrees", 0.0))
+                deg2 = abs(ev2.get("accumulated_degrees", 0.0))
+                comb_deg = deg1 + deg2
+                comb_dur = round(ev2["end_time"] - ev1["start_time"], 2)
+
+                if same_dir and t_gap <= 4.0 and comb_deg >= 45.0 and comb_dur <= self.max_uturn_duration:
+                    merged.append({
+                        "label": "U_TURN",
+                        "start_time": ev1["start_time"],
+                        "end_time": ev2["end_time"],
+                        "duration": comb_dur,
+                        "accumulated_degrees": round(comb_deg, 1),
+                        "confidence": 0.95,
+                        "visual_evidence": (
+                            f"Multi-phase complete heading reversal accumulating {comb_deg:.1f}° "
+                            f"over {comb_dur:.1f}s."
+                        ),
+                    })
+                    skip_next = True
+                    continue
+
+            merged.append(ev1)
+
+        return merged

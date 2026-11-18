@@ -137,7 +137,7 @@ def run_pipeline(video_path, fps=None, motion_fps=10.0, object_fps=2.0, output_d
     if legacy_bumps:
         bump_detector = SpeedBumpDetector()
     else:
-        bump_detector = AdaptiveSpeedBumpDetector(load_tuned=not untuned)
+        bump_detector = AdaptiveSpeedBumpDetector(**tuned.get("bump", {}))
     event_merger = EventMerger()
 
     print(f"Sampling:     Motion @ {motion_extractor.actual_sampled_fps:.1f} FPS")

@@ -1,3 +1,6 @@
+import numpy as np
+
+
 class EventMerger:
     """
     Harmonizes, deduplicates, and compiles temporal events from
@@ -6,16 +9,66 @@ class EventMerger:
     def __init__(self, min_straight_duration=1.2):
         self.min_straight_duration = min_straight_duration
 
+    def _create_interval_event(self, t_start, t_end, motion_records=None):
+        duration = t_end - t_start
+        if duration < self.min_straight_duration:
+            return None
+
+        if motion_records:
+            sub = [r for r in motion_records if t_start <= r["timestamp"] <= t_end]
+            if len(sub) >= 3:
+                stat_ratio = sum(1 for r in sub if r.get("is_stationary", False)) / len(sub)
+                avg_road = float(np.mean([r.get("road_mag", 0.0) for r in sub]))
+                avg_yaw = float(np.mean([abs(r.get("yaw_rate_dps", 0.0)) for r in sub]))
+                avg_expansion = float(np.mean([abs(r.get("expansion_rate", 0.0)) for r in sub]))
+
+                # If the vehicle is stationary without forward road translation, this is a STOP interval
+                if stat_ratio > 0.60 or (avg_road < 0.40 and avg_expansion < 0.30):
+                    if duration >= 1.5:
+                        return {
+                            "label": "STOP",
+                            "start_time": round(t_start, 2),
+                            "end_time": round(t_end, 2),
+                            "duration": round(duration, 2),
+                            "confidence": 0.88,
+                            "visual_evidence": f"Zero forward road flow ({avg_road:.2f}px) and stationary posture across {duration:.1f}s."
+                        }
+                    return None
+
+                # Actively translating forward with stable heading -> verified STRAIGHT
+                conf = round(min(0.96, 0.86 + min(0.10, (avg_road - 0.40) / 2.0 * 0.10)), 2)
+                return {
+                    "label": "STRAIGHT",
+                    "start_time": round(t_start, 2),
+                    "end_time": round(t_end, 2),
+                    "duration": round(duration, 2),
+                    "confidence": conf,
+                    "visual_evidence": (
+                        f"Verified forward progression ({avg_road:.1f}px road flow) with "
+                        f"stable heading (avg yaw {avg_yaw:.1f}°/s) maintained for {duration:.1f}s."
+                    )
+                }
+
+        return {
+            "label": "STRAIGHT",
+            "start_time": round(t_start, 2),
+            "end_time": round(t_end, 2),
+            "duration": round(duration, 2),
+            "confidence": 0.92,
+            "visual_evidence": f"Forward translation with stable heading maintained for {duration:.1f}s."
+        }
+
     def merge_and_fill(self, raw_events, total_duration, motion_records=None):
         """
         Merges overlapping events according to strict physical precedence:
         1. U_TURN suppresses any standard turns inside its window.
         2. STOP suppresses any motion events inside its window.
         3. SPEED_BUMP events are preserved as discrete physical crossings.
-        4. STRAIGHT intervals fill the forward driving gaps.
+        4. STRAIGHT intervals fill the forward driving gaps (verified with motion records).
         """
         if not raw_events:
-            return [{
+            ev = self._create_interval_event(0.0, total_duration, motion_records)
+            return [ev] if ev else [{
                 "label": "STRAIGHT",
                 "start_time": 0.0,
                 "end_time": round(total_duration, 2),
@@ -61,7 +114,7 @@ class EventMerger:
         # 4. Combine major maneuver events (stops, uturns, turns)
         major_events = sorted(stops + uturns + valid_turns, key=lambda e: e["start_time"])
 
-        # 5. Synthesize timeline with STRAIGHT fills and discrete SPEED_BUMP events
+        # 5. Synthesize timeline with verified STRAIGHT fills and discrete SPEED_BUMP events
         timeline = []
         curr_t = 0.0
 
@@ -79,30 +132,16 @@ class EventMerger:
             # Interleave straight intervals with speed bumps
             gap_curr = gap_start
             for bump in bumps_in_gap:
-                straight_len = bump["start_time"] - gap_curr
-                if straight_len >= self.min_straight_duration:
-                    timeline.append({
-                        "label": "STRAIGHT",
-                        "start_time": round(gap_curr, 2),
-                        "end_time": round(bump["start_time"], 2),
-                        "duration": round(straight_len, 2),
-                        "confidence": 0.92,
-                        "visual_evidence": f"Forward translation with stable heading maintained for {straight_len:.1f}s."
-                    })
+                ev = self._create_interval_event(gap_curr, bump["start_time"], motion_records)
+                if ev:
+                    timeline.append(ev)
                 timeline.append(bump)
                 gap_curr = max(gap_curr, bump["end_time"])
 
-            # Remaining straight segment before the major event
-            remaining_gap = gap_end - gap_curr
-            if remaining_gap >= self.min_straight_duration:
-                timeline.append({
-                    "label": "STRAIGHT",
-                    "start_time": round(gap_curr, 2),
-                    "end_time": round(gap_end, 2),
-                    "duration": round(remaining_gap, 2),
-                    "confidence": 0.92,
-                    "visual_evidence": f"Forward translation with stable heading maintained for {remaining_gap:.1f}s."
-                })
+            # Remaining segment before the major event
+            ev = self._create_interval_event(gap_curr, gap_end, motion_records)
+            if ev:
+                timeline.append(ev)
 
             timeline.append(me)
             curr_t = max(curr_t, me["end_time"])
@@ -117,29 +156,30 @@ class EventMerger:
 
             gap_curr = curr_t
             for bump in tail_bumps:
-                straight_len = bump["start_time"] - gap_curr
-                if straight_len >= self.min_straight_duration:
-                    timeline.append({
-                        "label": "STRAIGHT",
-                        "start_time": round(gap_curr, 2),
-                        "end_time": round(bump["start_time"], 2),
-                        "duration": round(straight_len, 2),
-                        "confidence": 0.92,
-                        "visual_evidence": f"Forward translation with stable heading maintained for {straight_len:.1f}s."
-                    })
+                ev = self._create_interval_event(gap_curr, bump["start_time"], motion_records)
+                if ev:
+                    timeline.append(ev)
                 timeline.append(bump)
                 gap_curr = max(gap_curr, bump["end_time"])
 
-            tail_straight = total_duration - gap_curr
-            if tail_straight >= self.min_straight_duration:
-                timeline.append({
-                    "label": "STRAIGHT",
-                    "start_time": round(gap_curr, 2),
-                    "end_time": round(total_duration, 2),
-                    "duration": round(tail_straight, 2),
-                    "confidence": 0.92,
-                    "visual_evidence": f"Forward translation with stable heading maintained for {tail_straight:.1f}s."
-                })
+            ev = self._create_interval_event(gap_curr, total_duration, motion_records)
+            if ev:
+                timeline.append(ev)
 
         timeline.sort(key=lambda e: (e["start_time"], e["end_time"]))
-        return timeline
+
+        # Consolidate adjacent events with identical label (e.g. adjacent STOPs)
+        consolidated = []
+        for ev in timeline:
+            if not consolidated:
+                consolidated.append(ev)
+            else:
+                prev = consolidated[-1]
+                if prev["label"] == ev["label"] and (ev["start_time"] - prev["end_time"]) <= 0.3:
+                    prev["end_time"] = ev["end_time"]
+                    prev["duration"] = round(prev["end_time"] - prev["start_time"], 2)
+                    prev["confidence"] = round(max(prev["confidence"], ev["confidence"]), 2)
+                else:
+                    consolidated.append(ev)
+
+        return consolidated

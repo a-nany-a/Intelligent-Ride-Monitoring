@@ -26,7 +26,7 @@ class StopDetector:
         # Weak-stop threshold (background only)
         max_bg_mag_loose=0.22,
         # Merge adjacent stops with a gap smaller than this (seconds)
-        merge_gap_sec=1.5,
+        merge_gap_sec=2.5,
         **kwargs
     ):
         self.min_duration_sec  = min_duration_sec
@@ -42,14 +42,19 @@ class StopDetector:
         road = rec.get("road_mag", 0.0)
         yaw  = abs(rec.get("yaw_rate_dps", 0.0))
         pitch = abs(rec.get("pitch_rate_dps", 0.0))
+        dy_road = abs(rec.get("dy_road", 0.0))
+        expansion = abs(rec.get("expansion_rate", 0.0))
 
-        # Vehicle cannot be stopped if rotating or pitching
+        # Vehicle cannot be stopped if actively turning or pitching
         if yaw > 3.5 or pitch > 4.0:
             return False
 
+        # Physical zero-forward-translation check on road surface
+        zero_road_translation = (road < 0.45) and (dy_road < 0.20) and (expansion < 0.35)
+
         strong = (bg < self.max_bg_mag) and (road < self.max_road_mag)
         weak   = (bg < self.max_bg_mag_loose)
-        return strong or weak
+        return strong or weak or zero_road_translation
 
     # ------------------------------------------------------------------
     def detect_stops(self, motion_records):
