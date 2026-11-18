@@ -1,0 +1,43 @@
+label,start_time,end_time,duration,confidence,visual_evidence
+STOP,0.0,8.0,8,1
+STRAIGHT,8.0,48.3,40.3,0.96,Verified forward progression (4.3px road flow) with stable heading (avg yaw 5.7°/s) maintained for 48.3s.
+SPEED_BUMP,48.3,49.5,1.2,0.94,"Confirmed biphasic pitch shock (pos +8.2°/s -> neg -25.4°/s, P2P 33.7°/s, jerk/accel 219.2°/s², dy 15.2px) consistent with scooter axle crossing a speed bump."
+U_TURN,49.5,64.8,15.3,1
+STRAIGHT,64.8,110.0,35.2,0.96,Verified forward progression (5.0px road flow) with stable heading (avg yaw 6.1°/s) maintained for 97.1s.
+RIGHT,110.0,115.0,5.0,1
+STRAIGHT,115.0,125.5,10.5,1
+SPEED_BUMP,125.5,127.0,1.5,1
+STRAIGHT,127.0,146.6,19.6,1
+SPEED_BUMP,146.6,147.6,1.0,0.98,"Confirmed biphasic pitch shock (pos +23.7°/s -> neg -34.0°/s, P2P 57.6°/s, jerk/accel 302.3°/s², dy 20.4px) consistent with scooter axle crossing a speed bump."
+RIGHT,147.6,152.0,4.4,0.7
+STRAIGHT,152.0,170.2,22.6,0.96,Verified forward progression (3.9px road flow) with stable heading (avg yaw 6.4°/s) maintained for 22.6s.
+SPEED_BUMP,170.2,172.0,1.8,0.98,"Confirmed biphasic pitch shock (pos +18.1°/s -> neg -28.6°/s, P2P 46.7°/s, jerk/accel 401.5°/s², dy 17.1px) consistent with scooter axle crossing a speed bump."
+STRAIGHT,172.0,179.5,7.5,0.96,Verified forward progression (4.4px road flow) with stable heading (avg yaw 6.5°/s) maintained for 7.5s.
+SPEED_BUMP,179.5,181.1,1.6,0.98,"Confirmed biphasic pitch shock (pos +12.8°/s -> neg -38.2°/s, P2P 51.0°/s, jerk/accel 366.6°/s², dy 22.9px) consistent with scooter axle crossing a speed bump."
+STRAIGHT,181.1,183.6,2.5,0.96,Verified forward progression (5.1px road flow) with stable heading (avg yaw 6.9°/s) maintained for 2.5s.
+SPEED_BUMP,183.6,185.1,1.5,0.98,"Confirmed biphasic pitch shock (pos +13.4°/s -> neg -32.3°/s, P2P 45.7°/s, jerk/accel 436.8°/s², dy 19.3px) consistent with scooter axle crossing a speed bump."
+STRAIGHT,185.1,201.0,15.9,0.96,Verified forward progression (3.9px road flow) with stable heading (avg yaw 5.8°/s) maintained for 43.8s.
+RIGHT,201.0,204.8,3.8,1
+STRAIGHT,204.8,210,5.2,1
+RIGHT,210,213.5,3.5,0.9
+STRAIGHT,213.5,222.0,8.5,1
+RIGHT,222.0,225.0,3.0,0.9
+STRAIGHT,225.0,228.0,3.0,1
+SPEED_BUMP,228.9,230.5,1.6,0.91,"Confirmed biphasic pitch shock (pos +12.0°/s -> neg -11.0°/s, P2P 23.0°/s, jerk/accel 171.8°/s², dy 7.2px) consistent with scooter axle crossing a speed bump."
+STRAIGHT,230.5,234.0,3.5,0.96,Verified forward progression (5.1px road flow) with stable heading (avg yaw 7.2°/s) maintained for 43.6s.
+U_TURN,234.0,248.0,14,0.6
+STRAIGHT,248.0,270,22.0,0.88
+LEFT,270.0,272.5,2.5,1
+STRAIGHT,272.5,284.7,12.2,0.96,Verified forward progression (2.3px road flow) with stable heading (avg yaw 3.7°/s) maintained for 8.5s.
+SPEED_BUMP,284.7,286.3,1.6,0.98,"Confirmed biphasic pitch shock (pos +14.8°/s -> neg -45.0°/s, P2P 59.8°/s, jerk/accel 597.7°/s², dy 27.0px) consistent with scooter axle crossing a speed bump."
+STRAIGHT,286.3,297.1,10.8,0.96,Verified forward progression (4.7px road flow) with stable heading (avg yaw 6.8°/s) maintained for 10.8s.
+SPEED_BUMP,297.1,299.3,2.2,0.97,"Confirmed biphasic pitch shock (pos +17.4°/s -> neg -33.4°/s, P2P 50.8°/s, jerk/accel 267.1°/s², dy 20.0px) consistent with scooter axle crossing a speed bump."
+STRAIGHT,299.3,313.0,13.7,0.96,Verified forward progression (5.8px road flow) with stable heading (avg yaw 8.5°/s) maintained for 19.7s.
+LEFT,313,319.0,6.0,1
+SPEED_BUMP,319.0,321.2,2.2,0.98,"Confirmed biphasic pitch shock (pos +14.1°/s -> neg -41.2°/s, P2P 55.3°/s, jerk/accel 353.7°/s², dy 24.7px) consistent with scooter axle crossing a speed bump."
+STRAIGHT,321.2,337.4,16.2,0.96,Verified forward progression (4.6px road flow) with stable heading (avg yaw 6.4°/s) maintained for 16.2s.
+SPEED_BUMP,337.4,339.6,2.2,0.92,"Confirmed biphasic pitch shock (pos +6.1°/s -> neg -29.0°/s, P2P 35.1°/s, jerk/accel 195.4°/s², dy 17.4px) consistent with scooter axle crossing a speed bump."
+STRAIGHT,339.6,354.0,14.4,0.96,Verified forward progression (5.1px road flow) with stable heading (avg yaw 6.5°/s) maintained for 22.0s.
+SPEED_BUMP,354.0,355.5,1.5,1
+LEFT,355.5,363.0,7.5,0.9
+STOP,363.0,370.7,8.7,0.9
