@@ -1,0 +1,69 @@
+{
+  "generated_utc": "2026-11-16T09:30:01+00:00",
+  "processor": "sync_processor.py v2",
+  "camera_timing": {
+    "method": "sensor_timestamp_per_frame",
+    "frame0_mono_ns": 551809123507,
+    "frame0_sensor_timestamp_ns": 551800546000,
+    "frame_time_reference": "exposure midpoint of the image centre row",
+    "sensor_readout_ms": 17.849,
+    "median_exposure_ms": 0.694,
+    "uncertainty_ms": 1.0,
+    "pts_vs_sensor_max_diff_ms": 0.001
+  },
+  "imu": {
+    "samples": 6586,
+    "duration_s": 63.396,
+    "mean_period_ms": 9.6273,
+    "period_jitter_std_ms": 1.0659,
+    "max_gap_ms": 91.69,
+    "stalls_over_30ms": 1,
+    "group_delay_ms_removed": 5.39,
+    "failed_reads_held": 0
+  },
+  "gps": {
+    "fixes": 65,
+    "latency_source": "measured_per_fix (arrival_utc - nmea_utc)",
+    "latency_median_ms": 193.9
+  },
+  "imu_calibration": {
+    "status": "SUCCESSFUL",
+    "problems": [],
+    "warnings": [
+      "vehicle moved during the start-of-run still capture; gyro bias taken from the file and mounting orientation is unreliable"
+    ],
+    "max_residual_mg": 6.29,
+    "file": "/home/esw/esw-m26-46_technomagic/Code/DataCollector/imu_calibration.json"
+  },
+  "rpi_health": {
+    "samples": 68,
+    "cpu_temp_start_c": 45.8,
+    "cpu_temp_max_c": 48.7,
+    "cpu_temp_end_c": 47.2,
+    "seconds_under_voltage": 46,
+    "seconds_throttled": 46
+  },
+  "vehicle_frame": {
+    "moving_seconds": 0.0,
+    "up_source": "stationary_samples_in_run (6342)",
+    "gravity_norm_g": 0.9999,
+    "mount_tilt_from_sensor_z_deg": 55.31,
+    "forward_rejected": "only 0 s above 5 km/h with a GPS fix (need 30 s)",
+    "method": "up only",
+    "up_in_sensor_axes": [
+      -0.7896,
+      0.2291,
+      0.5692
+    ],
+    "forward_in_sensor_axes": null
+  },
+  "camera": {
+    "frames": 1819,
+    "video_span_s": 61.755,
+    "dropped_frames": 35,
+    "frames_without_imu": 3,
+    "imu_max_bracket_ms": 17.66
+  },
+  "sync_cue_video_time_s": 8.471,
+  "estimated_max_camera_imu_error_ms": 1.5
+}

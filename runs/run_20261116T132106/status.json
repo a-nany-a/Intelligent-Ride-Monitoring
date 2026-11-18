@@ -1,0 +1,26 @@
+{
+  "phase": "stopped",
+  "updated_utc": "2026-11-16T07:54:20.516418+00:00",
+  "run_directory": "runs/run_20261116T132106",
+  "duration_seconds": 900.0,
+  "samples_collected": 894,
+  "camera_enabled": true,
+  "stop_requested": true,
+  "gps": {
+    "status": "NO_FIX",
+    "satellites_tracked": 0,
+    "speed_kmh": 0.0,
+    "hdop": 99.9
+  },
+  "imu_calibration_status": "SUCCESSFUL",
+  "rpi_health": {
+    "cpu_temp_c": 47.225,
+    "max_cpu_temp_c": 47.712,
+    "cpu_freq_mhz": 1800.0,
+    "throttled_hex": "0x50005",
+    "throttled_seen_hex": "0x50005",
+    "status": "NOW: UNDER-VOLTAGE, THROTTLED | since boot: under-voltage, throttling",
+    "run_summary": "during run: UNDER-VOLTAGE, THROTTLED"
+  },
+  "synchronized_dataset": "/home/esw/esw-m26-46_technomagic/runs/run_20261116T132106/synchronized_dataset_v2.csv"
+}

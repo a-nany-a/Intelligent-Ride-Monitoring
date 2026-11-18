@@ -1,0 +1,40 @@
+{
+  "phase": "recording",
+  "updated_utc": "2026-11-16T09:35:50.054290+00:00",
+  "run_directory": "runs/run_20261116T150235",
+  "duration_seconds": 900.0,
+  "samples_collected": 19656,
+  "camera_enabled": true,
+  "stop_requested": false,
+  "gps": {
+    "status": "VALID",
+    "satellites_tracked": 15,
+    "speed_kmh": 21.142432000000003,
+    "hdop": 0.7
+  },
+  "imu_calibration_status": "SUCCESSFUL",
+  "rpi_health": {
+    "cpu_temp_c": 41.868,
+    "max_cpu_temp_c": 48.686,
+    "cpu_freq_mhz": 800.0,
+    "throttled_hex": "0x50005",
+    "throttled_seen_hex": "0x50005",
+    "status": "NOW: UNDER-VOLTAGE, THROTTLED | since boot: under-voltage, throttling",
+    "run_summary": "during run: UNDER-VOLTAGE, THROTTLED"
+  },
+  "elapsed_seconds": 190.764,
+  "imu_rate_hz": 103.04,
+  "camera_status": "REC",
+  "imu_latest": {
+    "accel_g": [
+      1.5314,
+      -0.3455,
+      0.2979
+    ],
+    "gyro_deg_s": [
+      -23.647,
+      49.543,
+      -22.411
+    ]
+  }
+}

@@ -1,0 +1,67 @@
+{
+  "generated_utc": "2026-11-16T07:54:20+00:00",
+  "processor": "sync_processor.py v2",
+  "camera_timing": {
+    "method": "sensor_timestamp_per_frame",
+    "frame0_mono_ns": 471868741507,
+    "frame0_sensor_timestamp_ns": 471876157000,
+    "frame_time_reference": "exposure midpoint of the image centre row",
+    "sensor_readout_ms": 17.849,
+    "median_exposure_ms": 32.68,
+    "uncertainty_ms": 1.0,
+    "pts_vs_sensor_max_diff_ms": 0.0
+  },
+  "imu": {
+    "samples": 894,
+    "duration_s": 8.579,
+    "mean_period_ms": 9.6067,
+    "period_jitter_std_ms": 0.6342,
+    "max_gap_ms": 15.224,
+    "stalls_over_30ms": 0,
+    "group_delay_ms_removed": 5.39,
+    "failed_reads_held": 0
+  },
+  "gps": {
+    "fixes": 0,
+    "latency_source": null,
+    "latency_median_ms": null
+  },
+  "imu_calibration": {
+    "status": "SUCCESSFUL",
+    "problems": [],
+    "warnings": [],
+    "max_residual_mg": 6.29,
+    "file": "/home/esw/esw-m26-46_technomagic/Code/DataCollector/imu_calibration.json"
+  },
+  "rpi_health": {
+    "samples": 193,
+    "cpu_temp_start_c": 43.8,
+    "cpu_temp_max_c": 47.7,
+    "cpu_temp_end_c": 47.2,
+    "seconds_under_voltage": 135,
+    "seconds_throttled": 135
+  },
+  "vehicle_frame": {
+    "moving_seconds": 0.0,
+    "up_source": "start_of_run_still_capture",
+    "gravity_norm_g": 1.0004,
+    "mount_tilt_from_sensor_z_deg": 81.65,
+    "forward_rejected": "only 0 s above 5 km/h with a GPS fix (need 30 s)",
+    "method": "up only",
+    "up_in_sensor_axes": [
+      -0.2019,
+      0.9686,
+      0.1453
+    ],
+    "forward_in_sensor_axes": null
+  },
+  "camera": {
+    "frames": 191,
+    "video_span_s": 6.43,
+    "dropped_frames": 3,
+    "frames_without_imu": 0,
+    "imu_max_bracket_ms": 13.727
+  },
+  "sync_cue_video_time_s": 7.96,
+  "estimated_max_camera_imu_error_ms": 1.5
+}

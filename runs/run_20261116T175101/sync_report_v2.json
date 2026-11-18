@@ -1,0 +1,76 @@
+{
+  "generated_utc": "2026-11-16T12:26:57+00:00",
+  "processor": "sync_processor.py v2",
+  "camera_timing": {
+    "method": "sensor_timestamp_per_frame",
+    "frame0_mono_ns": 108183969507,
+    "frame0_sensor_timestamp_ns": 108191385000,
+    "frame_time_reference": "exposure midpoint of the image centre row",
+    "sensor_readout_ms": 17.849,
+    "median_exposure_ms": 32.68,
+    "uncertainty_ms": 1.0,
+    "pts_vs_sensor_max_diff_ms": 0.0
+  },
+  "imu": {
+    "samples": 36320,
+    "duration_s": 350.89,
+    "mean_period_ms": 9.6613,
+    "period_jitter_std_ms": 4.2495,
+    "max_gap_ms": 693.1,
+    "stalls_over_30ms": 6,
+    "group_delay_ms_removed": 5.39,
+    "failed_reads_held": 0
+  },
+  "gps": {
+    "fixes": 299,
+    "latency_source": "measured_per_fix (arrival_utc - nmea_utc)",
+    "latency_median_ms": 234.3
+  },
+  "imu_calibration": {
+    "status": "SUCCESSFUL",
+    "problems": [],
+    "warnings": [
+      "vehicle moved during the start-of-run still capture; gyro bias taken from the file and mounting orientation is unreliable"
+    ],
+    "max_residual_mg": 6.29,
+    "file": "/home/esw/esw-m26-46_technomagic/Code/DataCollector/imu_calibration.json"
+  },
+  "rpi_health": {
+    "samples": 355,
+    "cpu_temp_start_c": 44.8,
+    "cpu_temp_max_c": 51.1,
+    "cpu_temp_end_c": 49.7,
+    "seconds_under_voltage": 28,
+    "seconds_throttled": 28
+  },
+  "vehicle_frame": {
+    "moving_seconds": 93.8,
+    "up_source": "mean_acceleration_while_riding",
+    "gravity_norm_g": 0.995,
+    "mount_tilt_from_sensor_z_deg": 55.75,
+    "forward_anisotropy": 2.25,
+    "forward_sign_correlation": 0.478,
+    "gps_lag_s": 0.5,
+    "gps_windows_used": 113,
+    "method": "full (up + forward)",
+    "up_in_sensor_axes": [
+      -0.826,
+      -0.0315,
+      0.5628
+    ],
+    "forward_in_sensor_axes": [
+      -0.5501,
+      -0.1728,
+      -0.817
+    ]
+  },
+  "camera": {
+    "frames": 10455,
+    "video_span_s": 349.478,
+    "dropped_frames": 36,
+    "frames_without_imu": 42,
+    "imu_max_bracket_ms": 21.129
+  },
+  "sync_cue_video_time_s": 8.626,
+  "estimated_max_camera_imu_error_ms": 1.5
+}
